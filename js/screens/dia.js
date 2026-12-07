@@ -9,7 +9,7 @@ import { PRIO, classify, nextColor } from '../ai.js';
 import { today, addDays, weekStart, longDate, br, esc, uid, norm, diffDays, monthKey, monthLen, dow, DOW_SHORT, DOW_FULL, monthName, nowTime } from '../util.js';
 import { todoRow, sortTodos, menuTarefa } from './todo.js';
 import { openTask } from './tasksheet.js';
-import { eventsBetween } from './agenda.js';
+import { eventsBetween, TYPES, openEvent, abrirFesta } from './agenda.js';
 
 const ui = { dia: null, sug: [], rec: 'daily', feitas: false, lojasSel: [] };
 const celular = () => matchMedia('(max-width: 620px)').matches;
@@ -224,7 +224,18 @@ export function render() {
   const outras = it.total - it.feitas - diarias.filter((o) => !o.done).length;
   const fechado = (s.dias || {})[D];
   const jan = janela(D);
-  const evs = eventsBetween(D, D).filter((e) => e.src === 'agenda').sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+  // Compromissos do dia (Agenda e Eventos): primeiro os de dia todo, depois por horário
+  const evs = eventsBetween(D, D).filter((e) => e.src === 'agenda' || e.src === 'eventos').sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+  const agoraM = D === t ? Number(nowTime().slice(0, 2)) * 60 + Number(nowTime().slice(3, 5)) : D < t ? 1e9 : -1;
+  const minDe = (h) => (h ? Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 5)) : null);
+  const passou = (e) => e.time && minDe(e.end || e.time) + (e.end ? 0 : 60) <= agoraM;
+  const proximo = evs.find((e) => e.time && !passou(e));
+  const compromissos = evs.length ? `<section class="card dia-comp"><div class="card-h"><span class="t">${icon('cal', 16)} Compromissos ${rotulo(D) ? 'de ' + rotulo(D).toLowerCase() : 'em ' + br(D)}</span><span class="cnt">${evs.length}</span><a class="small" href="#/agenda">agenda</a></div>
+      <div class="dc-lista">${evs.map((e) => `<button class="dc-it ${passou(e) ? 'passou' : ''} ${e === proximo && D === t ? 'prox' : ''}" data-a="abrirComp" data-id="${e.id}" data-src="${e.src}">
+        <span class="dc-h">${e.time ? `<b>${esc(e.time)}</b>${e.end ? `<small>${esc(e.end)}</small>` : ''}` : '<small>dia todo</small>'}</span>
+        <i style="background:${(TYPES[e.type] || ['', 'var(--accent)'])[1]}"></i>
+        <span class="grow"><b>${esc(e.title)}</b>${e.loja || e.notes ? `<small>${esc([e.loja, (e.notes || '').split('\n')[0]].filter(Boolean).join(' · '))}</small>` : ''}</span>
+        ${e === proximo && D === t ? '<span class="dc-tag">próximo</span>' : ''}</button>`).join('')}</div></section>` : '';
   ui.sug = D >= t ? sugestoes(T) : [];
 
   const recRow = (o) => `<div class="tl ${o.done ? 'done' : ''}">
@@ -320,7 +331,7 @@ export function render() {
             ${corpo}</section>`,
     janela: jan.length && D >= t ? `<section class="card"><div class="card-h"><span class="t">Janela da semana</span><span class="small">para remanejar</span></div><div class="tlist">${jan.map(janRow).join('')}</div>
             <div class="tiny mt8">Escolha em que dia fazer. Enquanto não escolher, fica aqui durante a semana.</div></section>` : '',
-    agenda: evs.length ? `<section class="card"><div class="card-h"><span class="t">Agenda</span><a class="small" href="#/agenda">abrir</a></div><div class="tlist">${evs.map((e) => `<div class="tl"><span class="dot" style="background:var(--accent);margin:0 4px"></span><span class="tl-t">${esc(e.title)}</span>${e.time ? `<span class="tl-d">${esc(e.time)}${e.end ? '–' + esc(e.end) : ''}</span>` : ''}</div>`).join('')}</div></section>` : ''
+    agenda: '' // os compromissos agora ficam no topo do Início (antes dos cartões)
   };
   const blocosDir = { fim: encerrar, ativ: ativCard, sug: sugCard, hist: histCard };
   return {
@@ -338,12 +349,14 @@ export function render() {
         <div class="dia-barra">${bar(pctBar ?? 0, pctBar === null ? 'var(--line)' : pctColor(pctBar), 6)}</div>
         <span>${esc(pctTxt)}</span>
       </button>
+      ${compromissos}
       <div class="dia-grid">
         <div class="dia-col" data-col="esq">${coluna(blocosEsq, "esq", s)}</div>
         <div class="dia-col" data-col="dir">${coluna(blocosDir, "dir", s)}</div>
       </div>`,
     on: {
       ir: (d) => { ui.anim = Number(d.anim || 0); ui.dia = d.d; refresh(); },
+      abrirComp: (d) => (d.src === 'eventos' ? abrirFesta(d.id) : openEvent(d.id)),
       rec: (d) => { const p = periodo(D); const o = occurrences(p.ws < p.ms ? p.ws : p.ms, p.we > p.me ? p.we : p.me).find((x) => x.key === d.k); if (o) toggleRec(o.r, o.due); },
       recTab: (d) => { ui.rec = d.v; refresh(); },
       incluirNoDia: (v) => { if (!String(v || '').trim()) return; incluirTexto(v, D, lojaNova); setTimeout(() => document.getElementById('incluir-dia')?.focus({ preventScroll: true }), 30); },
