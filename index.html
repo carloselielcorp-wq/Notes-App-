@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#E8E8ED">
+  <script>
+    // tema antes de desenhar (evita piscar): escolha guardada ou a do sistema
+    (function () { var t; try { t = localStorage.getItem('mr-tema'); } catch (e) {}
+      if (!t) t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      document.documentElement.dataset.theme = t;
+      if (t === 'dark') document.querySelector('meta[name=theme-color]').setAttribute('content', '#161617'); })();
+  </script>
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Notes App">
+  <title>Notes App</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Silkscreen&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <!-- barra lateral em lista (computador) -->
+  <nav id="rail" aria-label="Seções"></nav>
+
+  <!-- topo com pesquisa -->
+  <header id="topbar">
+    <button class="tb-btn tb-menu" data-a="openMenu" aria-label="Abrir menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    <div id="search" role="search">
+      <svg class="s-ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      <input id="search-in" type="search" placeholder="Pesquisar…" autocomplete="off" aria-label="Pesquisar" aria-controls="search-res" aria-expanded="false">
+      <kbd class="s-kbd">Ctrl K</kbd>
+      <div id="search-res" role="listbox" hidden></div>
+    </div>
+    <div class="tb-right" id="tb-right"></div>
+  </header>
+
+  <div id="app">
+    <main id="main"></main>
+  </div>
+  <div id="drawer" aria-hidden="true"><nav id="drawer-panel" aria-label="Menu"></nav></div>
+  <div id="sheet-wrap"><div id="sheet" role="dialog" aria-modal="true"></div></div>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <div id="marca" aria-hidden="true">Desenvolvido por Carlos</div>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
