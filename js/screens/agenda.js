@@ -1,8 +1,8 @@
 // Agenda em estilo calendário: visões Dia, Semana e Mês, mini calendário e filtros.
 import { get, update, LOJAS } from '../store.js';
-import { header, icon, chips, refresh, openSheet, closeSheet, renderSheet, toast, lojaEscolha, comDesfazer, bar } from '../ui.js';
+import { header, icon, chips, refresh, openSheet, closeSheet, renderSheet, toast, lojaEscolha, comDesfazer, bar, aoDeslizar } from '../ui.js';
 import { occurrences } from '../logic.js';
-import { today, br, esc, monthKey, addMonths, monthName, monthLen, dow, addDays, uid, longDate, weekStart, DOW_SHORT, nowTime, fmtNum, norm } from '../util.js';
+import { today, br, esc, monthKey, addMonths, monthName, monthLen, dow, addDays, uid, longDate, weekStart, DOW_SHORT, DOW_FULL, nowTime, fmtNum, norm } from '../util.js';
 import { openTask } from './tasksheet.js';
 import { salvarAnexo, removerArquivo, verAnexo, tamanhoTxt } from '../anexos.js';
 
@@ -172,7 +172,7 @@ export function render() {
   const filters = Object.entries(TYPES).map(([k, v]) => `<button class="${ui.hidden.has(k) ? '' : 'on'}" style="--c:${v[1]}" data-a="flt" data-v="${k}" aria-pressed="${!ui.hidden.has(k)}"><span class="ck">${ui.hidden.has(k) ? '' : icon('check', 12, 'stroke-width="3"')}</span>${esc(v[0])}</button>`).join('');
   const mobChips = Object.entries(TYPES).map(([k, v]) => ({ v: k, label: v[0].replace(' do To Do', 's'), color: v[1], on: !ui.hidden.has(k) }));
 
-  return {
+  const out = {
     html: `${header('Agenda', 'Eventos, reuniões, compromissos e tarefas com horário')}
       ${abas}
       <div class="ag">
@@ -224,6 +224,90 @@ export function render() {
       }
     }
   };
+  if (celular()) return agendaCelular(out, abas);
+  return out;
+}
+
+// =====================================================================
+// Celular: agenda no estilo do calendário do iPhone
+// Mês: grade com pontinhos e a lista do dia escolhido embaixo (deslize para trocar de mês).
+// Dia: faixa da semana + linha do tempo (deslize para trocar de semana ou de dia).
+// =====================================================================
+const celular = () => matchMedia('(max-width: 699px)').matches;
+const LETRAS = ['S', 'T', 'Q', 'Q', 'S', 'S', 'D'];
+let ioAnim = 0;
+const animCls = () => { const c = ioAnim > 0 ? ' io-in-prox' : ioAnim < 0 ? ' io-in-ant' : ''; ioAnim = 0; return c; };
+aoDeslizar('.io-grade', (dir) => { const mk = addMonths(monthKey(ui.sel), dir); ui.sel = mk === monthKey(today()) ? today() : mk + '-01'; ui.mini = mk; ioAnim = dir; refresh(); });
+aoDeslizar('.io-semana', (dir) => { ui.sel = addDays(ui.sel, 7 * dir); ui.mini = monthKey(ui.sel); ioAnim = dir; refresh(); });
+aoDeslizar('.io-corpo', (dir) => { ui.sel = addDays(ui.sel, dir); ui.mini = monthKey(ui.sel); refresh(); });
+
+function ioMes() {
+  const t = today(), mk = monthKey(ui.sel);
+  const first = mk + '-01', last = mk + '-' + String(monthLen(mk)).padStart(2, '0');
+  const evs = visible(eventsBetween(first, last));
+  let cells = '<span class="io-vazio"></span>'.repeat(dow(first));
+  for (let d = first; d <= last; d = addDays(d, 1)) {
+    const cores = [...new Set(evs.filter((e) => e.date === d).map((e) => TYPES[e.type][1]))].slice(0, 3);
+    cells += `<button class="io-d ${d === t ? 'hoje' : ''} ${d === ui.sel ? 'sel' : ''} ${dow(d) >= 5 ? 'fds' : ''}" data-a="ioDia" data-d="${d}" aria-label="${esc(longDate(d))}"><b>${Number(d.slice(8))}</b><span class="io-pts">${cores.map((c) => `<i style="background:${c}"></i>`).join('')}</span></button>`;
+  }
+  return `<div class="io-mes-t"><b>${monthName(mk)}</b> <span>${mk.slice(0, 4)}</span></div>
+    <div class="io-letras">${LETRAS.map((l) => `<span>${l}</span>`).join('')}</div>
+    <div class="io-grade${animCls()}">${cells}</div>
+    ${ioLista()}`;
+}
+function ioLista() {
+  const d = ui.sel, t = today();
+  const evs = visible(eventsBetween(d, d));
+  const linha = (e) => `<button class="io-ev ${e.done ? 'done' : ''}" data-a="open" data-id="${e.id}" data-src="${e.src}">
+      <i style="background:${TYPES[e.type][1]}"></i>
+      <span class="grow"><b>${esc(e.title)}</b><small>${esc([TYPES[e.type][0], e.loja].filter(Boolean).join(' · '))}</small></span>
+      <span class="io-h">${e.time ? `${esc(e.time)}${e.end ? `<small>${esc(e.end)}</small>` : ''}` : '<small>dia todo</small>'}</span></button>`;
+  const semHora = evs.filter((e) => !e.time), comHora = evs.filter((e) => e.time);
+  return `<div class="io-lista"><div class="io-lista-t">${d === t ? 'Hoje · ' : ''}${esc(longDate(d))}</div>
+    ${evs.length ? semHora.concat(comHora).map(linha).join('') : '<div class="io-nada">Nenhum evento</div>'}</div>`;
+}
+function ioDiaView() {
+  const t = today(), ws = weekStart(ui.sel);
+  const dias = Array.from({ length: 7 }, (_, i) => addDays(ws, i));
+  const evs = visible(eventsBetween(dias[0], dias[6]));
+  const faixa = dias.map((d, i) => `<button class="io-sd ${d === t ? 'hoje' : ''} ${d === ui.sel ? 'sel' : ''}" data-a="ioDia" data-d="${d}"><span>${LETRAS[i]}</span><b>${Number(d.slice(8))}</b><i ${evs.some((e) => e.date === d) ? '' : 'style="visibility:hidden"'}></i></button>`).join('');
+  return `<div class="io-semana"><div class="io-faixa${animCls()}">${faixa}</div></div>
+    <div class="io-dia-t">${DOW_FULL[dow(ui.sel)].replace(/^./, (c) => c.toUpperCase())}, ${Number(ui.sel.slice(8))} de ${monthName(monthKey(ui.sel)).toLowerCase()} de ${ui.sel.slice(0, 4)}</div>
+    <div class="io-corpo">${timeGrid([ui.sel])}</div>`;
+}
+function calendariosCelular() {
+  openSheet(() => ({
+    html: `<div class="sheet-t">Calendários</div>
+      <div class="io-cals">${Object.entries(TYPES).map(([k, v]) => `<button class="io-cal" data-a="flt" data-v="${k}" aria-pressed="${!ui.hidden.has(k)}"><span class="io-ck" style="--c:${v[1]}">${ui.hidden.has(k) ? '' : icon('check', 13, 'stroke-width="3"')}</span><span class="grow">${esc(v[0])}</span></button>`).join('')}</div>
+      <div class="actions"><button class="btn primary" data-a="ok">Pronto</button></div>`,
+    on: { flt: (d) => { if (ui.hidden.has(d.v)) ui.hidden.delete(d.v); else ui.hidden.add(d.v); renderSheet(); refresh(); }, ok: () => closeSheet() }
+  }));
+}
+function agendaCelular(out, abas) {
+  if (ui.view === 'week') ui.view = 'day';
+  const mes = ui.view !== 'day';
+  const mk = monthKey(ui.sel);
+  out.html = `<div class="io">
+      <div class="io-top">
+        ${mes ? `<button class="io-txt" data-a="ioHoje">Hoje</button>` : `<button class="io-txt" data-a="ioVoltar">${icon('back', 18)} ${monthName(mk)}</button>`}
+        <span class="grow"></span>
+        ${mes ? '' : '<button class="io-txt" data-a="ioHoje">Hoje</button>'}
+        <button class="io-ic" data-a="ioCal" aria-label="Calendários">${icon('tag', 19)}</button>
+        <button class="io-ic" data-a="new" aria-label="Novo evento">${icon('plus', 24)}</button>
+      </div>
+      ${abas}
+      ${mes ? ioMes() : ioDiaView()}
+    </div>`;
+  Object.assign(out.on, {
+    ioDia: (d) => {
+      if (ui.view !== 'day' && d.d === ui.sel) { ui.view = 'day'; refresh(); setTimeout(scrollToWork, 0); return; } // tocar de novo no dia abre a linha do tempo
+      ui.sel = d.d; ui.mini = monthKey(d.d); refresh(); if (ui.view === 'day') setTimeout(scrollToWork, 0);
+    },
+    ioVoltar: () => { ui.view = 'month'; refresh(); },
+    ioHoje: () => { ui.sel = today(); ui.mini = monthKey(ui.sel); refresh(); setTimeout(scrollToWork, 0); },
+    ioCal: () => calendariosCelular()
+  });
+  return out;
 }
 
 export function openEvent(id, date, time) {

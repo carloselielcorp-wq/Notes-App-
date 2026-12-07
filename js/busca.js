@@ -142,7 +142,9 @@ function paint() {
   if (on) on.scrollIntoView({ block: 'nearest' });
 }
 
-function close() { box.hidden = true; input.setAttribute('aria-expanded', 'false'); }
+function close() { box.hidden = true; input.setAttribute('aria-expanded', 'false'); document.body.classList.remove('busca-aberta'); }
+// Celular: a pesquisa fica no menu; ao tocar, ela abre no topo da tela.
+export function abrirBusca() { document.body.classList.add('busca-aberta'); input.value = ''; input.focus(); }
 function openResult(k) {
   const it = results[k];
   if (!it) return;
@@ -169,6 +171,7 @@ export function initBusca() {
     openResult(k);
   });
   input.addEventListener('blur', () => setTimeout(close, 120));
+  window.addEventListener('hashchange', () => { if (document.body.classList.contains('busca-aberta')) { close(); input.blur(); } });
   document.addEventListener('keydown', (e) => {
     const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '');
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); input.focus(); input.select(); }

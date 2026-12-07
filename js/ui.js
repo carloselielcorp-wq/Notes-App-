@@ -277,3 +277,16 @@ export function lojaTabs(lojas, sel, contar, action = 'loja') {
 export const lojaEscolha = (lojas, sel, action = 'loja') => `<div class="lojas lojas-f" role="group" aria-label="Loja">${lojas.map((l) => `<button type="button" class="lj ${sel === l ? 'on' : ''}" data-a="${action}" data-v="${esc(l)}" aria-pressed="${sel === l}">${icon('store', 15)}<span>${esc(l)}</span></button>`).join('')}</div>`;
 
 export const legendPrio = () => `<div class="legend">${Object.values(PRIO).map((p) => `<span>${dot(p.color)}${p.name}</span>`).join('')}</div>`;
+
+// Deslizar o dedo para os lados (celular): fn(1) = próximo (deslizou para a esquerda), fn(-1) = anterior.
+// Vale para qualquer elemento que combine com o seletor, mesmo os redesenhados depois.
+export function aoDeslizar(seletor, fn) {
+  let x0 = 0, y0 = 0, alvo = null, t0 = 0;
+  document.addEventListener('touchstart', (e) => { alvo = e.target.closest(seletor); if (!alvo || e.touches.length > 1) { alvo = null; return; } x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; t0 = Date.now(); }, { passive: true });
+  document.addEventListener('touchend', (e) => {
+    if (!alvo) return;
+    const el = alvo; alvo = null;
+    const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0;
+    if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.4 && Date.now() - t0 < 700) fn(dx < 0 ? 1 : -1, el);
+  }, { passive: true });
+}

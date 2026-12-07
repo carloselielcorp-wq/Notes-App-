@@ -2,7 +2,7 @@ import { load, get, onChange, update, salvandoQuieto } from './store.js';
 import { initPasta, aoMudarPasta, statusPasta } from './pasta.js';
 import { prepararComputador, iniciarComputador, aoMudarComputador, statusComputador, foiAtualizado } from './computador.js';
 import { setRefresh, setScreen, setDrawer, setChrome, openDrawer, closeDrawer, installEvents, renderSheet, openSheet, closeSheet, icon, toast } from './ui.js';
-import { initBusca } from './busca.js';
+import { initBusca, abrirBusca } from './busca.js';
 import { initBalao } from './balao.js';
 import { iniciarNuvem, aoMudarNuvem, nuvemAtiva, statusNuvem } from './nuvem.js';
 import { fbPending, peoplePending, dayAlerts, yesterdaySummary, maintLate, extPendentes, docsPendentes } from './logic.js';
@@ -68,6 +68,7 @@ function render() {
   document.body.classList.toggle('wide', WIDE.includes(r.name));
   renderRail(r.name);
   renderTopRight();
+  document.getElementById('tb-titulo').textContent = TITULO[r.name] || TITULO[PESSOAS.includes(r.name) ? 'pessoas' : 'inicio'] || '';
   setScreen(out.html, { ...out.on, openMenu: () => { renderDrawer(); openDrawer(); } });
   if (key !== lastRoute) { window.scrollTo(0, 0); lastRoute = key; if (out.after) out.after(); }
   renderSheet();
@@ -76,6 +77,8 @@ function render() {
 // Cor do ícone de cada tela na lista
 const COR = { inicio: '#E8A317', painel: '#6440E8', agenda: '#2F6BFF', todo: '#F97316', compras: '#2F8A4E', extras: '#0EA5A4', notas: '#0284C7', semanas: '#0EA5A4', assistente: '#A855F7', pessoas: '#EC4899', indicadores: '#16A34A', manutencao: '#F59E0B', documentos: '#6366F1', checklist: '#0D9488', folgas: '#E11D48', atas: '#7C3AED' };
 const PESSOAS = ['pessoas', 'passaporte', 'ape', 'feedbacks'];
+// Nome da tela no topo (celular)
+const TITULO = { inicio: 'Início', dia: 'Início', painel: 'Painel', agenda: 'Agenda', extras: 'Extras', todo: 'To Do', compras: 'Compras', notas: 'Notas', atas: 'Atas', pessoas: 'Pessoas', folgas: 'Folgas', semanas: 'Semanas', assistente: 'Assistente', indicadores: 'Indicadores', manutencao: 'Manutenção', checklist: 'Checklist', documentos: 'Documentos', tarefas: 'Configurações' };
 // Navegação em lista (barra lateral no computador, menu ☰ no celular)
 // Itens do menu: [ícone, nome, contador]. "#Nome" é um título de seção.
 // A ordem é sua: clique e arraste os itens (fica salva em settings.ordemMenu).
@@ -87,7 +90,7 @@ function ordemMenu() {
   MENU_PADRAO.forEach((k, i) => { if (out.includes(k)) return; const antes = MENU_PADRAO.slice(0, i).reverse().find((x) => out.includes(x)); out.splice(antes ? out.indexOf(antes) + 1 : 0, 0, k); });
   return out;
 }
-function navHTML(r) {
+function navHTML(r, gaveta) {
   const n = (v, warn) => (v ? `<span class="sb-n ${warn ? 'warn' : ''}">${v > 99 ? '99+' : v}</span>` : '');
   const it = (name, ic, label, right = '', arrasta = true) => `<a class="sb-item ${r === name || (name === 'pessoas' && PESSOAS.includes(r)) || (name === 'inicio' && r === 'dia') ? 'on' : ''}" href="#/${name}" data-a="nav" ${arrasta ? `data-menu="${name}"` : ''} draggable="false" style="--ic:${COR[name] || 'var(--dim)'}" ${r === name ? 'aria-current="page"' : ''}>${icon(ic, 16)}<span class="grow">${label}</span>${right}</a>`;
   const late = get().todos.filter((t) => !t.done && t.date && t.date < today()).length;
@@ -117,45 +120,96 @@ function navHTML(r) {
   }).join('');
   return `
     <a class="sb-head" href="#/inicio" data-a="nav"><img src="icons/icon-192.png" alt=""><span>Notes App</span></a>
+    ${gaveta ? `<button class="sb-busca" data-a="buscar">${icon('search', 16)}<span>Pesquisar</span></button>` : ''}
     <div class="sb-scroll" title="">${linhas}</div>
+    ${gaveta ? '<div class="sb-dica">Segure um item e arraste para mudar a ordem</div>' : ''}
     <div class="sb-foot">${it('tarefas', 'gear', 'Configurações', '', false)}</div>`;
 }
 
-// Clicar e arrastar os itens do menu (só começa depois de mover uns pixels; clique normal continua abrindo a tela)
+// Arrastar os itens do menu para mudar a ordem.
+// Mouse: começa ao mover uns pixels. Dedo: segure o item (~0,4 s) e arraste; um toque normal abre a tela e
+// deslizar sem segurar rola o menu. O item acompanha o dedo e os outros abrem espaço com animação.
 let menuArr = null, menuArrastou = false;
+function posicionarArr(a) {
+  a.el.style.transform = '';
+  const r = a.el.getBoundingClientRect();
+  a.el.style.transform = `translateY(${a.y - a.dy - r.top}px) scale(1.03)`;
+}
+function reordenarArr(a) {
+  const { el, lista } = a;
+  const irmaos = [...lista.children].filter((b) => b !== el);
+  const antesDe = irmaos.find((b) => { const q = b.getBoundingClientRect(); return a.y < q.top + q.height / 2; });
+  const mudou = antesDe ? el.nextElementSibling !== antesDe : lista.lastElementChild !== el;
+  if (mudou) {
+    const antes = new Map(irmaos.map((b) => [b, b.getBoundingClientRect().top]));
+    if (antesDe) lista.insertBefore(el, antesDe); else lista.appendChild(el);
+    irmaos.forEach((b) => {
+      const d = antes.get(b) - b.getBoundingClientRect().top;
+      if (!d) return;
+      b.style.transition = 'none'; b.style.transform = `translateY(${d}px)`;
+      requestAnimationFrame(() => { b.style.transition = 'transform .18s ease'; b.style.transform = ''; });
+    });
+  }
+  posicionarArr(a);
+}
+function comecarArr(a) {
+  a.ativo = true;
+  a.dy = a.y0 - a.el.getBoundingClientRect().top;
+  a.el.classList.add('sb-arrastando');
+  document.body.classList.add('arrastando-bloco');
+  try { a.el.setPointerCapture(a.id); } catch (err) { /* ok */ }
+  if (navigator.vibrate) navigator.vibrate(12);
+  posicionarArr(a);
+  // perto da borda de cima/baixo, o menu rola sozinho
+  const rolar = () => {
+    if (menuArr !== a) return;
+    const q = a.rolagem.getBoundingClientRect();
+    const v = a.y < q.top + 56 ? -7 : a.y > q.bottom - 56 ? 7 : 0;
+    if (v) { a.rolagem.scrollTop += v; reordenarArr(a); }
+    a.raf = requestAnimationFrame(rolar);
+  };
+  a.raf = requestAnimationFrame(rolar);
+}
 document.addEventListener('pointerdown', (e) => {
   if (e.button !== 0) return;
   const el = e.target.closest('.sb-scroll > [data-menu]');
   if (!el) return;
-  menuArr = { el, lista: el.parentElement, x0: e.clientX, y0: e.clientY, ativo: false, id: e.pointerId };
+  const toque = e.pointerType !== 'mouse';
+  const painel = el.closest('#drawer-panel');
+  menuArr = { el, lista: el.parentElement, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, ativo: false, id: e.pointerId, toque, rolagem: painel || el.parentElement };
+  if (toque) { const a = menuArr; a.timer = setTimeout(() => { if (menuArr === a && !a.ativo) comecarArr(a); }, 380); }
 });
 document.addEventListener('pointermove', (e) => {
-  if (!menuArr) return;
-  if (!menuArr.ativo) {
-    if (Math.abs(e.clientY - menuArr.y0) + Math.abs(e.clientX - menuArr.x0) < 6) return;
-    menuArr.ativo = true;
-    menuArr.el.classList.add('sb-arrastando');
-    document.body.classList.add('arrastando-bloco');
-    try { menuArr.el.setPointerCapture(menuArr.id); } catch (err) { /* ok */ }
+  const a = menuArr;
+  if (!a || e.pointerId !== a.id) return;
+  a.x = e.clientX; a.y = e.clientY;
+  if (!a.ativo) {
+    const m = Math.abs(a.y - a.y0) + Math.abs(a.x - a.x0);
+    if (a.toque) { if (m > 8) { clearTimeout(a.timer); menuArr = null; } return; } // o dedo andou antes de segurar: é rolagem
+    if (m < 6) return;
+    comecarArr(a);
   }
   e.preventDefault();
-  const { el, lista } = menuArr;
-  const irmaos = [...lista.children].filter((b) => b !== el);
-  const antesDe = irmaos.find((b) => { const q = b.getBoundingClientRect(); return e.clientY < q.top + q.height / 2; });
-  if (antesDe) { if (el.nextElementSibling !== antesDe) lista.insertBefore(el, antesDe); }
-  else if (lista.lastElementChild !== el) lista.appendChild(el);
+  reordenarArr(a);
 });
+// enquanto arrasta com o dedo, a tela não rola
+document.addEventListener('touchmove', (e) => { if (menuArr && menuArr.ativo) e.preventDefault(); }, { passive: false });
+document.addEventListener('contextmenu', (e) => { if (menuArr && menuArr.toque) e.preventDefault(); });
 const soltarMenu = (e) => {
-  if (!menuArr) return;
-  const { el, lista, ativo } = menuArr;
+  const a = menuArr;
+  if (!a) return;
   menuArr = null;
-  if (!ativo) return;
-  menuArrastou = e.type === 'pointerup';
-  el.classList.remove('sb-arrastando');
+  clearTimeout(a.timer);
+  if (!a.ativo) return;
+  cancelAnimationFrame(a.raf);
+  menuArrastou = true;
+  const { el, lista } = a;
+  el.style.transition = 'transform .15s ease'; el.style.transform = '';
+  setTimeout(() => { el.style.transition = ''; el.classList.remove('sb-arrastando'); }, 160);
   document.body.classList.remove('arrastando-bloco');
   const nova = [...lista.children].map((b) => b.dataset.menu).filter(Boolean);
   update((st) => { st.settings.ordemMenu = nova; });
-  setTimeout(() => { menuArrastou = false; }, 300);
+  setTimeout(() => { menuArrastou = false; }, 400);
 };
 document.addEventListener('pointerup', soltarMenu);
 document.addEventListener('pointercancel', soltarMenu);
@@ -198,7 +252,7 @@ function showAlerts() {
 
 function renderDrawer() {
   // no menu do celular, tocar num item fecha o menu (mesmo se for a tela atual)
-  setDrawer(navHTML(route().name), { nav: (d, el) => { closeDrawer(); location.hash = el.getAttribute('href'); } });
+  setDrawer(navHTML(route().name, true), { nav: (d, el) => { closeDrawer(); location.hash = el.getAttribute('href'); }, buscar: () => { closeDrawer(); abrirBusca(); } });
 }
 
 function avisos() {

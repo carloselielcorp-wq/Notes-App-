@@ -3,7 +3,7 @@
 // e pergunta o que fazer com o que ficou pendente (amanhã, outra data ou janela da semana).
 import { get, update, LOJAS } from '../store.js';
 import { perguntasParaSugerir, colocarPerguntaNoDia } from './atas.js';
-import { header, icon, refresh, bar, pctColor, openSheet, closeSheet, renderSheet, toast, tabs, toastAcao, destacar } from '../ui.js';
+import { header, icon, refresh, bar, pctColor, openSheet, closeSheet, renderSheet, toast, tabs, toastAcao, destacar, aoDeslizar } from '../ui.js';
 import { occurrences, toggleRec, recLevel, toggleTodo, todoLevel, fbPending, maintStatus, extStatus, indsToFill, weekStats, addLog, removeLog } from '../logic.js';
 import { PRIO, classify, nextColor } from '../ai.js';
 import { today, addDays, weekStart, longDate, br, esc, uid, norm, diffDays, monthKey, monthLen, dow, DOW_SHORT, DOW_FULL, monthName, nowTime } from '../util.js';
@@ -178,9 +178,15 @@ function anel(pct) {
   return `<div class="dia-anel" role="img" aria-label="${pct}% feito"><svg viewBox="0 0 52 52" width="56" height="56"><circle cx="26" cy="26" r="${r}" class="an-f"/><circle cx="26" cy="26" r="${r}" class="an-v" style="stroke:${pctColor(pct)};stroke-dasharray:${(c * pct / 100).toFixed(1)} ${c.toFixed(1)}"/></svg><span>${pct}%</span></div>`;
 }
 // Os 7 dias da semana de D; cada um com um pontinho: verde/amarelo/vermelho se já foi encerrado, cinza se tem pendências
+// Ao trocar de semana, abre a segunda-feira (ou hoje, se for a semana atual)
+const alvoSemana = (d) => (weekStart(d) === weekStart(today()) ? today() : weekStart(d));
+// Celular: deslizar o dedo na faixa dos dias troca de semana
+aoDeslizar('.dia-semana', (dir) => { ui.anim = dir; ui.dia = alvoSemana(addDays(ui.dia || today(), 7 * dir)); refresh(); });
 function semanaDe(D, t, s) {
   const ws = weekStart(D);
-  return '<div class="ds-dias">' + Array.from({ length: 7 }, (_, i) => {
+  const anim = ui.anim ? (ui.anim > 0 ? ' ds-in-prox' : ' ds-in-ant') : '';
+  ui.anim = 0;
+  return '<div class="ds-dias' + anim + '">' + Array.from({ length: 7 }, (_, i) => {
     const d = addDays(ws, i);
     const f = (s.dias || {})[d];
     const it = itensDoDia(d);
@@ -322,9 +328,9 @@ export function render() {
       <div class="dia-linha">
         <div class="dia-q"><span class="dia-rot">${rotulo(D) || (D < t ? 'Passado' : 'Próximo')}</span><b class="dia-data">${esc(dataLonga(D))}</b></div>
         <nav class="dia-semana" aria-label="Escolher o dia">
-          <button class="ds-nav" data-a="ir" data-d="${addDays(D, -7)}" aria-label="Semana anterior" title="Semana anterior">${icon('back', 13)}</button>
+          <button class="ds-nav" data-a="ir" data-d="${alvoSemana(addDays(D, -7))}" data-anim="-1" aria-label="Semana anterior" title="Semana anterior">${icon('back', 13)}</button>
           ${semanaDe(D, t, s)}
-          <button class="ds-nav" data-a="ir" data-d="${addDays(D, 7)}" aria-label="Próxima semana" title="Próxima semana">${icon('next', 13)}</button>
+          <button class="ds-nav" data-a="ir" data-d="${alvoSemana(addDays(D, 7))}" data-anim="1" aria-label="Próxima semana" title="Próxima semana">${icon('next', 13)}</button>
           <button class="ds-hoje" data-a="ir" data-d="${t}" ${D === t ? 'style="visibility:hidden" tabindex="-1" aria-hidden="true"' : ''}>Hoje</button>
         </nav>
       </div>
@@ -337,7 +343,7 @@ export function render() {
         <div class="dia-col" data-col="dir">${coluna(blocosDir, "dir", s)}</div>
       </div>`,
     on: {
-      ir: (d) => { ui.dia = d.d; refresh(); },
+      ir: (d) => { ui.anim = Number(d.anim || 0); ui.dia = d.d; refresh(); },
       rec: (d) => { const p = periodo(D); const o = occurrences(p.ws < p.ms ? p.ws : p.ms, p.we > p.me ? p.we : p.me).find((x) => x.key === d.k); if (o) toggleRec(o.r, o.due); },
       recTab: (d) => { ui.rec = d.v; refresh(); },
       incluirNoDia: (v) => { if (!String(v || '').trim()) return; incluirTexto(v, D, lojaNova); setTimeout(() => document.getElementById('incluir-dia')?.focus({ preventScroll: true }), 30); },
