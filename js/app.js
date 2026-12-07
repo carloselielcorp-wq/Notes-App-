@@ -226,6 +226,8 @@ async function boot() {
   initBusca();
   initBalao();
   setRefresh(render);
+  // sem zoom de pinça no celular (o iPhone ignora user-scalable=no): comporta-se como app
+  if (matchMedia('(pointer: coarse)').matches) ['gesturestart', 'gesturechange'].forEach((ev) => document.addEventListener(ev, (e) => e.preventDefault(), { passive: false }));
   onChange(() => { if (!salvandoQuieto()) render(); });
   iniciarNuvem(); // computador e celular com os mesmos dados (se a nuvem estiver ligada)
   aoMudarNuvem(() => { if (location.hash.startsWith('#/tarefas')) render(); else renderTopRight(); });

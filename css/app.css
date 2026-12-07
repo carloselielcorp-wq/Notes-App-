@@ -1092,3 +1092,27 @@ button.nota-tg { cursor: pointer; }
 .nv-passos { padding-left: 18px; line-height: 1.55; margin: 0 0 12px; }
 .nv-passos li { margin-bottom: 6px; }
 .nv-sql { max-height: 180px; overflow: auto; font-size: 11px; background: var(--card2); border: 1px solid var(--line); border-radius: 8px; padding: 10px; white-space: pre; }
+
+/* ---------- Celular: comportamento de app (sem zoom, sem selecionar texto ao tocar) ---------- */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; touch-action: manipulation; }
+@media (pointer: coarse) {
+  html, body { overscroll-behavior: none; }
+  body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  input, textarea, select, [contenteditable], .md, .md * { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+  a, button, img { -webkit-user-drag: none; }
+  input, textarea, select { font-size: 16px !important; } /* abaixo de 16px o iPhone aproxima a tela ao digitar */
+}
+/* ---------- Celular: tela de início mais limpa ---------- */
+@media (max-width: 620px) {
+  .dia-cab, .di-dica, .dia-incluir kbd, .dia-fim-txt, .so-pc, .bloco-alca { display: none !important; }
+  #marca { display: none; }
+  .dia-linha { margin-top: 4px; }
+  .dia-q .dia-rot { display: none; }
+  .dia-q .dia-data { font-size: 20px; }
+}
+@media (max-width: 620px) {
+  .di-abas, .dia-col .card > .seg:not(.di-abas) { display: flex; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .di-abas::-webkit-scrollbar, .dia-col .card > .seg::-webkit-scrollbar { display: none; }
+  .di-abas > button, .dia-col .card > .seg > button { flex: 0 0 auto; white-space: nowrap; }
+}
+@media (max-width: 620px) { .dia-grid, .dia-col, .dia-col > *, .dia-col .card { min-width: 0; max-width: 100%; } }

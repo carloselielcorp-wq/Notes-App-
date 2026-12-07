@@ -12,6 +12,7 @@ import { openTask } from './tasksheet.js';
 import { eventsBetween } from './agenda.js';
 
 const ui = { dia: null, sug: [], rec: 'daily', feitas: false, lojasSel: [] };
+const celular = () => matchMedia('(max-width: 620px)').matches;
 const saud = () => { const h = new Date().getHours(); return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'; };
 // Atividades recorrentes do período de D: diárias (o dia), semanais (a semana) e mensais (o mês)
 function periodo(D) {
@@ -264,12 +265,12 @@ export function render() {
         ${feitasDepois ? `<div class="small mt8">+ ${feitasDepois} feita${feitasDepois > 1 ? 's' : ''} depois do encerramento</div>` : ''}
         <button class="btn mt12 block dia-st" data-a="reabrir" title="Reabrir para concluir mais coisas; as remanejadas voltam para o dia">${icon('back', 15)} Reabrir o dia</button>${dow(D) === 6 ? `<button class="btn ${(s.semanas || {})[weekStart(D)] ? '' : 'primary'} mt8 block" data-a="fecharSemana">${(s.semanas || {})[weekStart(D)] ? 'Rever o fechamento da semana' : 'Fechar a semana'}</button>` : ''}</section>`
     : `<section class="card dia-fim"><div class="card-h"><span class="t">${icon('flag', 16)} Fim do dia</span>${it.pct !== null ? `<b style="color:${pctColor(it.pct)}">${it.pct}%</b>` : ''}</div>
-        <div class="small">Ao encerrar, calculo o percentual do dia e você decide o que fazer com o que ficou pendente.</div>
+        <div class="small dia-fim-txt">Ao encerrar, calculo o percentual do dia e você decide o que fazer com o que ficou pendente.</div>
         <button class="btn primary mt12 block" data-a="encerrar">Encerrar o dia</button></section>`;
 
   const sugCard = D < t ? '' : `<section class="card"><div class="card-h"><span class="t">${icon('spark', 16)} Sugestões para ${D === t ? 'amanhã' : br(T)}<span class="tl-m">por prioridade</span></span>${ui.sug.length > 1 ? '<button class="pill" data-a="incluirTodas">Incluir todas</button>' : ''}</div>
       <div class="tlist">${ui.sug.map((x, i) => `<div class="tl"><span class="dot" style="background:${PRIO[x.lv].color};margin:0 4px" role="img" aria-label="Prioridade ${PRIO[x.lv].name}"></span><span class="tl-t">${esc(x.t)}<span class="tl-m">${esc(PRIO[x.lv].name)} · ${esc(x.m)}</span></span><button class="pill" data-a="incluir" data-i="${i}">+ Incluir</button></div>`).join('') || '<div class="empty">Nenhuma sugestão agora. Tudo em ordem!</div>'}</div>
-      <div class="tiny mt8">As recorrentes de ${D === t ? 'amanhã' : br(T)} entram sozinhas.</div></section>`;
+      <div class="tiny mt8 so-pc">As recorrentes de ${D === t ? 'amanhã' : br(T)} entram sozinhas.</div></section>`;
 
   // ---------- Atividades: Diárias (do dia), Semanais (da semana) e Mensais (do mês) ----------
   const at = atividades(D);
@@ -308,7 +309,7 @@ export function render() {
     feitas: feitasCard,
     pend: `<section class="card"><div class="card-h"><span class="t">Pendências do dia</span>${outras ? `<span class="cnt">${outras}</span>` : ''}<button class="pill" data-a="puxar" title="Escolher tarefas do To Do para este dia">${icon('plus', 13)} Puxar do To Do</button></div>
             <div class="seg di-abas" role="group" aria-label="Mostrar pendências por loja">${[['', 'Geral'], ...LOJAS.map((l) => [l, l]), ['Ambas', 'Ambas']].map(([v, l]) => { const n = contaLoja(v); const on = v ? sel.includes(v) : !sel.length; return `<button class="${on ? 'on' : ''}" data-a="lojaInc" data-v="${esc(v)}" aria-pressed="${on}">${!v ? icon('grid', 13) + ' ' : v === 'Ambas' ? icon('users', 13) + ' ' : icon('store', 13) + ' '}${esc(l)}${n ? ` <em class="at-n">${n}</em>` : ''}</button>`; }).join('')}</div>
-            <div class="dia-incluir"><span class="di-ic">${icon('plus', 18)}</span><input id="incluir-dia" data-enter="incluirNoDia" placeholder="${lojaNova ? 'Pendência de ' + esc(lojaNova) + ' para ' + (rotulo(D) ? rotulo(D).toLowerCase() : br(D)) + ' · ex.: trocar lâmpada do balcão' : 'O que mais precisa fazer ' + (rotulo(D) ? rotulo(D).toLowerCase() : 'em ' + br(D)) + '? · das duas lojas ou outras pendências'}" autocomplete="off" maxlength="160" aria-label="Incluir tarefa neste dia"><kbd title="Atalho: tecla N">N</kbd><button class="btn primary" data-a="incluirBtn">Incluir</button></div>
+            <div class="dia-incluir"><span class="di-ic">${icon('plus', 18)}</span><input id="incluir-dia" data-enter="incluirNoDia" placeholder="${celular() ? (lojaNova ? 'Pendência de ' + esc(lojaNova) + '…' : 'Incluir pendência…') : lojaNova ? 'Pendência de ' + esc(lojaNova) + ' para ' + (rotulo(D) ? rotulo(D).toLowerCase() : br(D)) + ' · ex.: trocar lâmpada do balcão' : 'O que mais precisa fazer ' + (rotulo(D) ? rotulo(D).toLowerCase() : 'em ' + br(D)) + '? · das duas lojas ou outras pendências'}" autocomplete="off" maxlength="160" aria-label="Incluir tarefa neste dia"><kbd title="Atalho: tecla N">N</kbd><button class="btn primary" data-a="incluirBtn">Incluir</button></div>
             <div class="tiny di-dica">${lojaTab ? 'Mostrando ' + esc(lojaTab) + ' (dá para marcar mais de uma). ' + (lojaNova ? 'O que incluir fica marcado como ' + esc(lojaNova) + '.' : 'O que incluir fica para ambas as lojas (sem loja).') : 'Geral mostra tudo. O que incluir aqui fica sem loja (as duas lojas ou outras pendências), a não ser que você escreva o nome da loja no texto.'}</div>
             ${corpo}</section>`,
     janela: jan.length && D >= t ? `<section class="card"><div class="card-h"><span class="t">Janela da semana</span><span class="small">para remanejar</span></div><div class="tlist">${jan.map(janRow).join('')}</div>
@@ -317,7 +318,7 @@ export function render() {
   };
   const blocosDir = { fim: encerrar, ativ: ativCard, sug: sugCard, hist: histCard };
   return {
-    html: `${header(saud() + (s.user.name ? ', ' + s.user.name.split(' ')[0] : ''), 'Seu dia: pendências, atividades e sugestões')}
+    html: `${header(saud() + (s.user.name ? ', ' + s.user.name.split(' ')[0] : ''), 'Seu dia: pendências, atividades e sugestões').replace('class="top"', 'class="top dia-cab"')}
       <div class="dia-linha">
         <div class="dia-q"><span class="dia-rot">${rotulo(D) || (D < t ? 'Passado' : 'Próximo')}</span><b class="dia-data">${esc(dataLonga(D))}</b></div>
         <nav class="dia-semana" aria-label="Escolher o dia">
