@@ -4,7 +4,7 @@ import { allCats, catOf } from '../ai.js';
 import { esc, uid, DOW_SHORT, DOW_FULL, today } from '../util.js';
 import { APP_VERSION } from '../version.js';
 import { modoComputador, statusComputador } from '../computador.js';
-import { nuvemAtiva, statusNuvem, entrar, escolher, sair, sincronizarAgora, SQL_NUVEM, NUVEM_PADRAO } from '../nuvem.js';
+import { nuvemAtiva, statusNuvem, entrar, escolher, sair, reconectar, sincronizarAgora, SQL_NUVEM, NUVEM_PADRAO } from '../nuvem.js';
 import { enviarAnexosParaNuvem } from '../anexos.js';
 import { pastaSuportada, statusPasta, conectarPasta, reativarPasta, salvarAgora, carregarDaPasta, desconectarPasta } from '../pasta.js';
 
@@ -28,6 +28,12 @@ const nv = { url: '', chave: '', email: '', senha: '', enviando: false, msg: '' 
 function nuvemCard() {
   const st = statusNuvem();
   const head = `<section class="card" id="sec-nuvem"><div class="card-h"><span class="t">${icon('cloud', 16)} Sincronizar na nuvem</span><span class="grow"></span><button class="lnk tiny" data-a="nvPasso">Passo a passo</button></div>`;
+  if (nuvemAtiva() && st.relogar) {
+    return `${head}<div class="small mb8" style="line-height:1.5;color:var(--red)">⚠ ${esc(st.erro)}</div>
+      <div class="tiny mb8">Conta: ${esc(st.email)}${st.pendente ? ' · há mudanças deste aparelho esperando para subir' : ''}</div>
+      <div class="field"><label for="nv-s">Senha</label><input id="nv-s" type="password" data-in="nvSenha" data-enter="nvReconectar" autocomplete="current-password"></div>
+      <div class="grid2"><button class="btn primary" data-a="nvReconectar" ${nv.enviando ? 'disabled' : ''}>${nv.enviando ? 'Conectando…' : 'Reconectar'}</button><button class="btn" data-a="nvSair">Sair da nuvem</button></div></section>`;
+  }
   if (nuvemAtiva()) {
     const txt = st.estado === 'ok' ? `✓ Sincronizado${st.ultimo ? ' às ' + esc(st.ultimo) : ''}` : st.estado === 'offline' ? '⚠ Sem internet: as mudanças ficam guardadas e sobem quando a conexão voltar' : st.estado === 'erro' ? '⚠ ' + esc(st.erro) : 'Conectando…';
     return `${head}<div class="small mb8" style="line-height:1.5">${txt}<br><span class="tiny">Conta: ${esc(st.email)} · versão ${st.versao}${st.pendente ? ' · mudanças deste aparelho aguardando envio' : ''} · as mudanças aparecem nos outros aparelhos em poucos segundos.</span></div>
@@ -186,6 +192,13 @@ export function render() {
       nvPasso: () => passoAPasso(),
       nvEntrar: () => conectar(false),
       nvCriar: () => conectar(true),
+      nvReconectar: async () => {
+        if (!nv.senha) { toast('Digite a senha'); return; }
+        nv.enviando = true; refresh();
+        try { await reconectar(nv.senha); nv.senha = ''; toast(statusNuvem().estado === 'ok' ? 'Reconectado e sincronizado' : statusNuvem().erro || 'Reconectado'); }
+        catch (e) { alert(e.message); }
+        nv.enviando = false; refresh();
+      },
       nvAgora: async () => { await sincronizarAgora(); toast(statusNuvem().estado === 'ok' ? 'Sincronizado' : statusNuvem().erro || 'Sem conexão'); refresh(); },
       nvSair: async () => { if (!confirm('Parar de sincronizar este aparelho? Os dados continuam aqui e na nuvem.')) return; await sair(); toast('Nuvem desligada neste aparelho'); refresh(); },
       nvAnexos: async () => {

@@ -20,7 +20,7 @@ const gravarCfg = () => { try { localStorage.setItem(CFG, JSON.stringify(cfg)); 
 function gravarBase(obj) { base = obj ? JSON.parse(JSON.stringify(obj)) : null; try { if (base) localStorage.setItem(BASE, JSON.stringify(base)); else localStorage.removeItem(BASE); } catch (e) { /* grande demais: fica só na memória */ } }
 
 export const nuvemAtiva = () => !!(cfg.url && cfg.chave && cfg.sessao);
-export const statusNuvem = () => ({ estado, ultimo, erro: erroMsg, versao: cfg.versao || 0, pendente: !!cfg.sujo, email: (cfg.sessao && cfg.sessao.email) || '', url: cfg.url || '', chave: cfg.chave || '' });
+export const statusNuvem = () => ({ estado, ultimo, erro: erroMsg, versao: cfg.versao || 0, pendente: !!cfg.sujo, relogar, email: (cfg.sessao && cfg.sessao.email) || '', url: cfg.url || '', chave: cfg.chave || '' });
 const hora = () => { const d = new Date(); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
 function mudarEstado(e, msg = '') { const mudou = e !== estado || msg !== erroMsg; estado = e; erroMsg = msg; if (e === 'ok') ultimo = hora(); if (mudou) avisar(); }
 
@@ -47,7 +47,7 @@ function buscar(url, op = {}, ms = 20000) {
 async function auth(caminho, corpo) {
   let r;
   try { r = await buscar(cfg.url + '/auth/v1/' + caminho, { method: 'POST', headers: { apikey: cfg.chave, 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) }); }
-  catch (e) { throw new Error('Não consegui falar com a nuvem. Confira o endereço do projeto e a internet.'); }
+  catch (e) { const er = new Error('Não consegui falar com a nuvem. Confira o endereço do projeto e a internet.'); er.offline = true; throw er; }
   const j = await r.json().catch(() => ({}));
   if (!r.ok) { const e = new Error(traduz(j.error_description || j.msg || j.message || j.error || 'Erro ' + r.status)); e.status = r.status; throw e; }
   return j;
@@ -62,7 +62,12 @@ async function token() {
   if (!cfg.sessao) throw new Error('Entre na nuvem de novo.');
   if (Date.now() > cfg.sessao.exp - 60000) {
     renovando = renovando || auth('token?grant_type=refresh_token', { refresh_token: cfg.sessao.rt }).then(guardarSessao).finally(() => { renovando = null; });
-    await renovando;
+    try { await renovando; }
+    catch (e) {
+      if (e.offline) throw e; // sem internet: tenta renovar de novo depois
+      const er = new Error('A conexão com a nuvem expirou neste aparelho. Digite sua senha para reconectar (as mudanças daqui não se perdem).');
+      er.relogar = true; throw er;
+    }
   }
   return cfg.sessao.at;
 }
@@ -137,10 +142,26 @@ function digitando() {
   if (!adiandoDesde) adiandoDesde = Date.now();
   return Date.now() - adiandoDesde < 30000;
 }
+let relogar = false;
 function falha(e) {
   if (e && e.offline) return mudarEstado('offline');
-  if (e && (e.status === 401 || /sessão expirou|Entre na nuvem/i.test(e.message || ''))) return mudarEstado('erro', 'A sessão expirou. Entre de novo em Configurações › App.');
+  if (e && (e.relogar || e.status === 401 || /sessão expirou|Entre na nuvem/i.test(e.message || ''))) {
+    relogar = true;
+    return mudarEstado('erro', 'A conexão com a nuvem expirou neste aparelho. Digite sua senha para reconectar (as mudanças daqui não se perdem).');
+  }
   mudarEstado('erro', (e && e.message) || 'Erro ao sincronizar');
+}
+// Entra de novo com a mesma conta, sem perder nada: as mudanças feitas aqui enquanto estava desconectado
+// são juntadas com as da nuvem no próximo ciclo.
+export async function reconectar(senha) {
+  const email = cfg.sessao && cfg.sessao.email;
+  if (!email) throw new Error('Entre na nuvem de novo.');
+  const j = await auth('token?grant_type=password', { email, password: senha });
+  guardarSessao(j);
+  relogar = false;
+  mudarEstado('conectando');
+  iniciar();
+  await ciclo(true);
 }
 async function criarLinha() {
   const dados = JSON.parse(JSON.stringify(get()));
@@ -173,7 +194,7 @@ async function enviarJa(tent = 0) {
 }
 let ocupadoDesde = 0;
 async function ciclo(forcar) {
-  if (!nuvemAtiva()) return;
+  if (!nuvemAtiva() || relogar) return; // desconectado: espera a senha
   // Se um ciclo anterior ficou preso (mais de 1 minuto), libera para não parar a sincronização.
   if (ocupado && Date.now() - ocupadoDesde < 60000) return;
   ocupado = true; ocupadoDesde = Date.now();
@@ -213,7 +234,7 @@ export async function entrar(url, chave, email, senha, criar) {
   const j = criar ? await auth('signup', { email, password: senha }) : await auth('token?grant_type=password', { email, password: senha });
   if (!j.access_token) { gravarCfg(); throw new Error('Acesso criado. Abra o e-mail de confirmação que o Supabase mandou e depois clique em Entrar.'); }
   guardarSessao(j);
-  cfg.versao = 0; cfg.sujo = false; gravarCfg(); gravarBase(null);
+  relogar = false; cfg.versao = 0; cfg.sujo = false; gravarCfg(); gravarBase(null);
   mudarEstado('conectando');
   const linhas = await rest('GET', meuId() + '&select=versao');
   if (!linhas.length) { await criarLinha(); iniciar(); mudarEstado('ok'); return 'enviado'; }
@@ -233,7 +254,7 @@ export async function escolher(modo) {
 }
 export async function sair() {
   try { if (cfg.sessao) await buscar(cfg.url + '/auth/v1/logout', { method: 'POST', headers: await cabecalhos() }); } catch (e) { /* ok */ }
-  cfg = { url: cfg.url, chave: cfg.chave }; gravarCfg(); gravarBase(null);
+  relogar = false; cfg = { url: cfg.url, chave: cfg.chave }; gravarCfg(); gravarBase(null);
   mudarEstado('off');
 }
 

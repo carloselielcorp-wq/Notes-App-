@@ -284,7 +284,13 @@ async function boot() {
   if (matchMedia('(pointer: coarse)').matches) ['gesturestart', 'gesturechange'].forEach((ev) => document.addEventListener(ev, (e) => e.preventDefault(), { passive: false }));
   onChange(() => { if (!salvandoQuieto()) render(); });
   iniciarNuvem(); // computador e celular com os mesmos dados (se a nuvem estiver ligada)
-  aoMudarNuvem(() => { if (location.hash.startsWith('#/tarefas')) render(); else renderTopRight(); });
+  let avisouRelogar = false;
+  aoMudarNuvem(() => {
+    if (location.hash.startsWith('#/tarefas')) render(); else renderTopRight();
+    // sessão da nuvem expirou: avisa uma vez, em qualquer tela
+    if (statusNuvem().relogar && !avisouRelogar) { avisouRelogar = true; toast('A nuvem desconectou neste aparelho. Vá em Configurações › App e digite sua senha.'); }
+    if (!statusNuvem().relogar) avisouRelogar = false;
+  });
   if (pc) {
     document.documentElement.classList.add('modo-pc');
     iniciarComputador();
