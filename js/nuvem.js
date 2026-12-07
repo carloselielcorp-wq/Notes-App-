@@ -20,7 +20,7 @@ const gravarCfg = () => { try { localStorage.setItem(CFG, JSON.stringify(cfg)); 
 function gravarBase(obj) { base = obj ? JSON.parse(JSON.stringify(obj)) : null; try { if (base) localStorage.setItem(BASE, JSON.stringify(base)); else localStorage.removeItem(BASE); } catch (e) { /* grande demais: fica só na memória */ } }
 
 export const nuvemAtiva = () => !!(cfg.url && cfg.chave && cfg.sessao);
-export const statusNuvem = () => ({ estado, ultimo, erro: erroMsg, email: (cfg.sessao && cfg.sessao.email) || '', url: cfg.url || '', chave: cfg.chave || '' });
+export const statusNuvem = () => ({ estado, ultimo, erro: erroMsg, versao: cfg.versao || 0, pendente: !!cfg.sujo, email: (cfg.sessao && cfg.sessao.email) || '', url: cfg.url || '', chave: cfg.chave || '' });
 const hora = () => { const d = new Date(); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
 function mudarEstado(e, msg = '') { const mudou = e !== estado || msg !== erroMsg; estado = e; erroMsg = msg; if (e === 'ok') ultimo = hora(); if (mudou) avisar(); }
 
@@ -36,9 +36,17 @@ function traduz(m) {
   if (/refresh token/i.test(m)) return 'A sessão expirou. Entre de novo.';
   return m;
 }
+// Toda conversa com a nuvem tem prazo: sem resposta em X segundos, desiste e tenta de novo no próximo ciclo.
+// (No iPhone, um envio interrompido quando o app vai para segundo plano podia ficar "pendurado" para sempre
+// e travar a sincronização até fechar o app.)
+function buscar(url, op = {}, ms = 20000) {
+  const c = new AbortController();
+  const t = setTimeout(() => c.abort(), ms);
+  return fetch(url, { ...op, signal: c.signal }).finally(() => clearTimeout(t));
+}
 async function auth(caminho, corpo) {
   let r;
-  try { r = await fetch(cfg.url + '/auth/v1/' + caminho, { method: 'POST', headers: { apikey: cfg.chave, 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) }); }
+  try { r = await buscar(cfg.url + '/auth/v1/' + caminho, { method: 'POST', headers: { apikey: cfg.chave, 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) }); }
   catch (e) { throw new Error('Não consegui falar com a nuvem. Confira o endereço do projeto e a internet.'); }
   const j = await r.json().catch(() => ({}));
   if (!r.ok) { const e = new Error(traduz(j.error_description || j.msg || j.message || j.error || 'Erro ' + r.status)); e.status = r.status; throw e; }
@@ -65,7 +73,7 @@ async function rest(metodo, query, corpo, prefer) {
   const h = await cabecalhos({ 'Content-Type': 'application/json' });
   if (prefer) h.Prefer = prefer;
   let r;
-  try { r = await fetch(cfg.url + '/rest/v1/estado' + query, { method: metodo, headers: h, body: corpo ? JSON.stringify(corpo) : undefined, cache: 'no-store' }); }
+  try { r = await buscar(cfg.url + '/rest/v1/estado' + query, { method: metodo, headers: h, body: corpo ? JSON.stringify(corpo) : undefined, cache: 'no-store' }); }
   catch (e) { const er = new Error('offline'); er.offline = true; throw er; }
   if (!r.ok) {
     const j = await r.json().catch(() => ({}));
@@ -118,9 +126,16 @@ export function mesclar(b, meu, deles) {
 }
 
 // ---------- Sincronizar ----------
+// Evita trocar a tela enquanto a pessoa escreve. Só segura a atualização se houver texto sendo digitado
+// (ou uma janela aberta), e nunca por mais de 30 segundos.
+let adiandoDesde = 0;
 function digitando() {
   const a = document.activeElement;
-  return document.getElementById('sheet-wrap')?.classList.contains('open') || (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== 'file');
+  const escrevendo = document.getElementById('sheet-wrap')?.classList.contains('open') ||
+    (a && /^(INPUT|TEXTAREA)$/.test(a.tagName) && a.type !== 'file' && String(a.value || '').trim() !== '');
+  if (!escrevendo) { adiandoDesde = 0; return false; }
+  if (!adiandoDesde) adiandoDesde = Date.now();
+  return Date.now() - adiandoDesde < 30000;
 }
 function falha(e) {
   if (e && e.offline) return mudarEstado('offline');
@@ -156,13 +171,16 @@ async function enviarJa(tent = 0) {
   if (r && r.length) { cfg.versao = r[0].versao; cfg.sujo = mudancas !== n; gravarBase(dados); gravarCfg(); if (cfg.sujo) await enviarJa(tent); return; }
   await baixarEJuntar(tent); // outro aparelho gravou antes: junta e envia de novo
 }
+let ocupadoDesde = 0;
 async function ciclo(forcar) {
-  if (!nuvemAtiva() || ocupado) return;
-  ocupado = true;
+  if (!nuvemAtiva()) return;
+  // Se um ciclo anterior ficou preso (mais de 1 minuto), libera para não parar a sincronização.
+  if (ocupado && Date.now() - ocupadoDesde < 60000) return;
+  ocupado = true; ocupadoDesde = Date.now();
   try {
     const [row] = await rest('GET', meuId() + '&select=versao');
     if (!row) await criarLinha();
-    else if (row.versao > (cfg.versao || 0)) { if (forcar || cfg.sujo || !digitando()) await baixarEJuntar(); }
+    else if (row.versao > (cfg.versao || 0)) { if (forcar || cfg.sujo || !digitando()) { adiandoDesde = 0; await baixarEJuntar(); } }
     else if (cfg.sujo) await enviarJa();
     mudarEstado('ok');
   } catch (e) { falha(e); } finally { ocupado = false; }
@@ -177,9 +195,11 @@ function iniciar() {
     clearTimeout(timer); timer = setTimeout(() => ciclo(), 700);
   });
   setInterval(() => { if (!document.hidden) ciclo(); }, 4000);
-  document.addEventListener('visibilitychange', () => ciclo());
-  window.addEventListener('online', () => ciclo());
-  window.addEventListener('focus', () => ciclo());
+  // Ao voltar para o app (abrir no iPhone, trocar de janela), busca na hora o que mudou no outro aparelho.
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) ciclo(true); });
+  window.addEventListener('online', () => ciclo(true));
+  window.addEventListener('focus', () => ciclo(true));
+  window.addEventListener('pageshow', () => ciclo(true));
   ciclo();
 }
 export function iniciarNuvem() { if (nuvemAtiva()) iniciar(); }
@@ -212,7 +232,7 @@ export async function escolher(modo) {
   await ciclo(true);
 }
 export async function sair() {
-  try { if (cfg.sessao) await fetch(cfg.url + '/auth/v1/logout', { method: 'POST', headers: await cabecalhos() }); } catch (e) { /* ok */ }
+  try { if (cfg.sessao) await buscar(cfg.url + '/auth/v1/logout', { method: 'POST', headers: await cabecalhos() }); } catch (e) { /* ok */ }
   cfg = { url: cfg.url, chave: cfg.chave }; gravarCfg(); gravarBase(null);
   mudarEstado('off');
 }
@@ -220,15 +240,15 @@ export async function sair() {
 // ---------- Anexos (fotos e documentos) no Storage: pasta da pessoa no bucket "anexos" ----------
 const caminho = (nome) => cfg.url + '/storage/v1/object/anexos/' + cfg.sessao.uid + '/' + encodeURIComponent(nome);
 export async function subirAnexo(nome, corpo, tipo) {
-  const r = await fetch(caminho(nome), { method: 'POST', headers: await cabecalhos({ 'Content-Type': tipo || 'application/octet-stream', 'x-upsert': 'true' }), body: corpo });
+  const r = await buscar(caminho(nome), { method: 'POST', headers: await cabecalhos({ 'Content-Type': tipo || 'application/octet-stream', 'x-upsert': 'true' }), body: corpo }, 120000);
   if (!r.ok) throw new Error('Não consegui enviar o anexo para a nuvem.');
 }
 export async function baixarAnexo(nome) {
-  const r = await fetch(cfg.url + '/storage/v1/object/authenticated/anexos/' + cfg.sessao.uid + '/' + encodeURIComponent(nome), { headers: await cabecalhos(), cache: 'no-store' });
+  const r = await buscar(cfg.url + '/storage/v1/object/authenticated/anexos/' + cfg.sessao.uid + '/' + encodeURIComponent(nome), { headers: await cabecalhos(), cache: 'no-store' });
   if (!r.ok) throw new Error('Anexo não encontrado na nuvem.');
   return r.blob();
 }
-export async function apagarAnexo(nome) { try { await fetch(caminho(nome), { method: 'DELETE', headers: await cabecalhos() }); } catch (e) { /* ok */ } }
+export async function apagarAnexo(nome) { try { await buscar(caminho(nome), { method: 'DELETE', headers: await cabecalhos() }); } catch (e) { /* ok */ } }
 
 // Script para criar a tabela e a pasta de anexos no Supabase (SQL Editor › New query › colar › Run).
 export const SQL_NUVEM = `-- Notes App: sincronização entre aparelhos

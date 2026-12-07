@@ -30,7 +30,7 @@ function nuvemCard() {
   const head = `<section class="card" id="sec-nuvem"><div class="card-h"><span class="t">${icon('cloud', 16)} Sincronizar na nuvem</span><span class="grow"></span><button class="lnk tiny" data-a="nvPasso">Passo a passo</button></div>`;
   if (nuvemAtiva()) {
     const txt = st.estado === 'ok' ? `✓ Sincronizado${st.ultimo ? ' às ' + esc(st.ultimo) : ''}` : st.estado === 'offline' ? '⚠ Sem internet: as mudanças ficam guardadas e sobem quando a conexão voltar' : st.estado === 'erro' ? '⚠ ' + esc(st.erro) : 'Conectando…';
-    return `${head}<div class="small mb8" style="line-height:1.5">${txt}<br><span class="tiny">Conta: ${esc(st.email)} · as mudanças aparecem nos outros aparelhos em poucos segundos.</span></div>
+    return `${head}<div class="small mb8" style="line-height:1.5">${txt}<br><span class="tiny">Conta: ${esc(st.email)} · versão ${st.versao}${st.pendente ? ' · mudanças deste aparelho aguardando envio' : ''} · as mudanças aparecem nos outros aparelhos em poucos segundos.</span></div>
       <div class="grid2 mb8"><button class="btn" data-a="nvAgora">Sincronizar agora</button><button class="btn" data-a="nvSair">Sair da nuvem</button></div>
       ${modoComputador() ? `<button class="btn block" data-a="nvAnexos" ${nv.enviando ? 'disabled' : ''}>${nv.enviando ? esc(nv.msg || 'Enviando…') : 'Enviar anexos deste computador para a nuvem'}</button>
       <div class="tiny mt8">Use uma vez, para as fotos e documentos antigos aparecerem no celular. Os novos já sobem sozinhos.</div>` : ''}</section>`;
