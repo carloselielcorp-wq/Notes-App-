@@ -1,0 +1,10 @@
+# Só estes arquivos vão para o GitHub. Tudo o resto (dados, computador, programa) fica só neste computador.
+/*
+!/.gitignore
+!/index.html
+!/sw.js
+!/manifest.webmanifest
+!/README.md
+!/css/
+!/js/
+!/icons/
