@@ -30,7 +30,8 @@ const dc = (d) => br(d) + '/' + d.slice(2, 4);
 
 // ---------- Ordem dos cartões (arrastar e soltar) ----------
 // Cada coluna guarda a sua ordem em settings.ordemDia; cartões novos entram no fim.
-const ORDEM_PADRAO = { esq: ['pend', 'feitas', 'janela', 'agenda'], dir: ['fim', 'ativ', 'sug', 'hist'] };
+// (as tarefas feitas não entram aqui: ficam sempre no final da tela)
+const ORDEM_PADRAO = { esq: ['pend', 'janela', 'agenda'], dir: ['fim', 'ativ', 'sug', 'hist'] };
 const NOMES = { pend: 'Pendências do dia', feitas: 'Feitas', janela: 'Janela da semana', agenda: 'Agenda', fim: 'Fim do dia', ativ: 'Atividades', sug: 'Sugestões', hist: 'Dias encerrados' };
 function ordemDe(col, s) {
   const salva = ((s.settings || {}).ordemDia || {})[col] || [];
@@ -323,7 +324,6 @@ export function render() {
   const feitasCard = nFeitas ? `<section class="card"><button class="tl-sec" data-a="verFeitas" aria-expanded="${ui.feitas}" style="padding:2px 0">${icon(ui.feitas ? 'chev' : 'next', 14)} ✓ Feitas ${rotulo(D) ? rotulo(D).toLowerCase() : 'em ' + br(D)} · ${nFeitas}</button>
       ${ui.feitas ? `<div class="tlist mt8">${feitasRec.map(recRow).join('')}${feitasTodo.map((x) => todoRow(x, t)).join('')}</div><div class="tiny mt8">Marque a caixa de novo para desfazer: volta para a lista.</div>` : ''}</section>` : '';
   const blocosEsq = {
-    feitas: feitasCard,
     pend: `<section class="card"><div class="card-h"><span class="t">Pendências do dia</span>${outras ? `<span class="cnt">${outras}</span>` : ''}<button class="pill" data-a="puxar" title="Escolher tarefas do To Do para este dia">${icon('plus', 13)} Puxar do To Do</button></div>
             <div class="seg di-abas" role="group" aria-label="Mostrar pendências por loja">${[['', 'Geral'], ...LOJAS.map((l) => [l, l]), ['Ambas', 'Ambas']].map(([v, l]) => { const n = contaLoja(v); const on = v ? sel.includes(v) : !sel.length; return `<button class="${on ? 'on' : ''}" data-a="lojaInc" data-v="${esc(v)}" aria-pressed="${on}">${!v ? icon('grid', 13) + ' ' : v === 'Ambas' ? icon('users', 13) + ' ' : icon('store', 13) + ' '}${esc(l)}${n ? ` <em class="at-n">${n}</em>` : ''}</button>`; }).join('')}</div>
             <div class="dia-incluir"><span class="di-ic">${icon('plus', 18)}</span><input id="incluir-dia" data-enter="incluirNoDia" placeholder="${celular() ? (lojaNova ? 'Pendência de ' + esc(lojaNova) + '…' : 'Incluir pendência…') : lojaNova ? 'Pendência de ' + esc(lojaNova) + ' para ' + (rotulo(D) ? rotulo(D).toLowerCase() : br(D)) + ' · ex.: trocar lâmpada do balcão' : 'O que mais precisa fazer ' + (rotulo(D) ? rotulo(D).toLowerCase() : 'em ' + br(D)) + '? · das duas lojas ou outras pendências'}" autocomplete="off" maxlength="160" aria-label="Incluir tarefa neste dia"><kbd title="Atalho: tecla N">N</kbd><button class="btn primary" data-a="incluirBtn">Incluir</button></div>
@@ -353,7 +353,8 @@ export function render() {
       <div class="dia-grid">
         <div class="dia-col" data-col="esq">${coluna(blocosEsq, "esq", s)}</div>
         <div class="dia-col" data-col="dir">${coluna(blocosDir, "dir", s)}</div>
-      </div>`,
+      </div>
+      ${feitasCard ? `<div class="dia-feitas">${feitasCard}</div>` : ''}`,
     on: {
       ir: (d) => { ui.anim = Number(d.anim || 0); ui.dia = d.d; refresh(); },
       abrirComp: (d) => (d.src === 'eventos' ? abrirFesta(d.id) : openEvent(d.id)),
