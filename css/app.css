@@ -1239,3 +1239,16 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; touch-action: man
   #tb-titulo { position: absolute; left: 0; right: 0; top: var(--safe-t); bottom: 0; display: flex; align-items: center; justify-content: center; padding: 0 120px; pointer-events: none; }
   .tb-right { margin-left: auto; }
 }
+/* Histórico de fechamentos (dias encerrados e semanas fechadas) */
+.fech { border-radius: 8px; }
+.fech + .fech { border-top: 1px solid var(--line); }
+.fech > summary { display: flex; align-items: center; gap: 10px; padding: 8px 6px; cursor: pointer; list-style: none; font-size: 12.5px; border-radius: 6px; }
+.fech > summary::-webkit-details-marker { display: none; }
+.fech > summary:hover { background: var(--hover); }
+.fech > summary b { width: 38px; text-align: right; color: var(--text); font-variant-numeric: tabular-nums; }
+.fech[open] > summary .hist-n { color: var(--accent); }
+.fech-c { padding: 2px 8px 10px 14px; font-size: 13px; }
+.fech-l { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin: 8px 0 3px; }
+.fech-ul { margin: 0 0 4px; padding-left: 18px; }
+.fech-ul li { margin: 2px 0; line-height: 1.4; }
+.fech-ul .tl-m { margin-left: 4px; }

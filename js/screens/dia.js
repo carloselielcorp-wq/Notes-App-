@@ -312,7 +312,7 @@ export function render() {
 
   // últimos dias encerrados
   const hist = Object.entries(s.dias || {}).filter(([d]) => d < D || d === D).sort((a, b) => b[0].localeCompare(a[0])).slice(0, 7);
-  const histCard = hist.length ? `<section class="card"><div class="card-h"><span class="t">Dias encerrados</span></div>
+  const histCard = hist.length ? `<section class="card"><div class="card-h"><span class="t">Dias encerrados</span><span class="grow"></span><button class="pill" data-a="verFechados">Histórico</button></div>
       ${hist.map(([d, x]) => `<button class="dia-h" data-a="ir" data-d="${d}"><span>${esc(longDate(d))}</span><span class="grow">${bar(x.pct ?? 0, pctColor(x.pct ?? 0), 4)}</span><b>${x.pct ?? '—'}%</b></button>`).join('')}</section>` : '';
 
   // Cartões das duas colunas: a ordem é sua (arraste pela alça ⋮⋮ no topo de cada cartão).
@@ -388,7 +388,8 @@ export function render() {
       encerrar: () => encerrarDia(D),
       reabrir: () => reabrirDia(D),
       fecharSemana: () => fecharSemana(D),
-      historico: () => abrirHistorico()
+      historico: () => abrirHistorico(),
+      verFechados: () => abrirHistorico('fdias')
     }
   };
 }
@@ -453,15 +454,49 @@ function puxarDoTodo(D) {
 // Dias: percentual de cada dia (o do encerramento, se foi encerrado). Semanas: o "sucesso da semana".
 const pctDoDia = (d) => { const f = (get().dias || {})[d]; if (!f && get().createdAt && d < get().createdAt) return { pct: null, feitas: 0, total: 0, fechado: false, antes: true }; if (f) return { pct: f.pct ?? 100, feitas: f.feitas, total: f.total, fechado: true }; const it = itensDoDia(d); return { pct: it.pct, feitas: it.feitas, total: it.total, fechado: false }; };
 const media = (xs) => { const v = xs.filter((x) => x !== null && x !== undefined); return v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) : null; };
-function abrirHistorico() {
-  const st = { aba: 'dias' };
+// Fechamentos: o que aconteceu em cada dia encerrado e em cada semana fechada
+const DEST_DIA = { hoje: 'para', amanha: 'para', data: 'para', semana: 'janela da semana' };
+const DEST_SEM = { janela: 'janela da semana seguinte', segunda: 'para', data: 'para', remover: 'não fazer mais' };
+const destino = (mapa, p) => { const l = mapa[p.op] || ''; return l === 'para' ? 'para ' + br(p.data) : l; };
+const lista = (titulo, itens) => itens.length ? `<div class="fech-l">${titulo}</div><ul class="fech-ul">${itens.join('')}</ul>` : '';
+function fechamentosDias() {
+  const s = get();
+  const ds = Object.entries(s.dias || {}).sort((a, b) => b[0].localeCompare(a[0]));
+  if (!ds.length) return '<div class="empty">Nenhum dia encerrado ainda.</div>';
+  return ds.map(([d, f]) => {
+    const it = f.itens;
+    // dias encerrados antes desta versão: só dá para mostrar o que foi remanejado
+    const pend = it ? it.pendentes : (f.movidos || []).map((m) => { const y = s.todos.find((z) => z.id === m.id); return y ? { t: y.title, op: y.date ? 'data' : 'semana', data: y.date } : null; }).filter(Boolean);
+    const corpo = lista('✓ Feitas', (it ? it.feitas : []).map((x) => `<li>${esc(x)}</li>`))
+      + lista('→ Remanejadas', pend.map((p) => `<li>${esc(p.t)} <span class="tl-m">${esc(destino(DEST_DIA, p))}</span></li>`))
+      + lista('Recorrentes não feitas', (it ? it.recPend : []).map((x) => `<li>${esc(x)}</li>`));
+    return `<details class="fech"><summary><span class="hist-n">${esc(DOW_SHORT[dow(d)] + ' ' + br(d))}</span><span class="hist-m">${f.feitas} de ${f.total}${f.at ? ' · às ' + new Date(f.at).toTimeString().slice(0, 5) : ''}</span><span class="grow">${bar(f.pct ?? 100, pctColor(f.pct ?? 100), 5)}</span><b>${f.pct ?? 100}%</b></summary>
+      <div class="fech-c">${corpo || '<div class="tiny">Sem detalhes (dia encerrado antes do histórico detalhado).</div>'}<button class="lnk tiny" data-a="irDia" data-d="${d}">Abrir este dia</button></div></details>`;
+  }).join('');
+}
+function fechamentosSemanas() {
+  const ss = Object.entries(get().semanas || {}).sort((a, b) => b[0].localeCompare(a[0]));
+  if (!ss.length) return '<div class="empty">Nenhuma semana fechada ainda. A semana é fechada ao encerrar o domingo.</div>';
+  return ss.map(([ws, f]) => {
+    const it = f.itens;
+    const resumo = [f.janela && f.janela + ' para a janela seguinte', f.segunda && f.segunda + ' para segunda', f.data && f.data + ' com outra data', f.remover && f.remover + ' removida' + (f.remover > 1 ? 's' : ''), f.feitas && f.feitas + ' atividade' + (f.feitas > 1 ? 's' : '') + ' marcada' + (f.feitas > 1 ? 's' : '') + ' como feita' + (f.feitas > 1 ? 's' : '')].filter(Boolean).join(' · ');
+    const corpo = it
+      ? lista('Tarefas pendentes', it.tarefas.map((p) => `<li>${esc(p.t)} <span class="tl-m">${esc(destino(DEST_SEM, p))}</span></li>`))
+        + lista('Atividades da semana', it.recs.map((r) => `<li>${esc(r.t)} <span class="tl-m">${r.op === 'feita' ? 'feita' : 'ficou sem fazer'}</span></li>`))
+      : '';
+    return `<details class="fech"><summary><span class="hist-n">${br(ws)} – ${br(addDays(ws, 6))}</span><span class="hist-m">${f.pend ? f.pend + ' pendência' + (f.pend > 1 ? 's' : '') : 'nada pendente'}</span><span class="grow">${bar(f.pct ?? 0, pctColor(f.pct ?? 0), 5)}</span><b>${f.pct ?? 0}%</b></summary>
+      <div class="fech-c">${corpo || (resumo ? `<div class="small">${esc(resumo)}</div>` : '<div class="tiny">Nada ficou pendente nesta semana.</div>')}<button class="lnk tiny" data-a="irSemana" data-d="${ws}">Abrir esta semana</button></div></details>`;
+  }).join('');
+}
+function abrirHistorico(aba = 'dias') {
+  const st = { aba };
   openSheet(() => {
     const t = today();
     const dias = Array.from({ length: 28 }, (_, i) => addDays(t, -i)).map((d) => ({ d, ...pctDoDia(d) }));
     const semanas = Array.from({ length: 12 }, (_, i) => addDays(weekStart(t), -7 * i)).map((ws) => ({ ws, ...weekStats(ws) }));
     const m7 = media(dias.slice(0, 7).map((x) => x.pct)), m28 = media(dias.map((x) => x.pct));
     const linhaBar = (pct) => `<span class="grow">${bar(pct ?? 0, pct === null ? 'var(--line)' : pctColor(pct), 5)}</span><b>${pct === null ? '—' : pct + '%'}</b>`;
-    const corpo = st.aba === 'dias'
+    const corpo = st.aba === 'fdias' ? fechamentosDias() : st.aba === 'fsem' ? fechamentosSemanas() : st.aba === 'dias'
       ? dias.map((x) => `<button class="hist-l" data-a="irDia" data-d="${x.d}"><span class="hist-n">${x.d === t ? 'Hoje' : x.d === addDays(t, -1) ? 'Ontem' : esc(DOW_SHORT[dow(x.d)] + ' ' + br(x.d))}</span>
           <span class="hist-m">${x.antes ? 'antes do app' : x.total ? x.feitas + ' de ' + x.total : 'nada previsto'}${x.fechado ? ' · encerrado' : ''}</span>${linhaBar(x.pct)}</button>`).join('')
       : semanas.map((x) => `<button class="hist-l" data-a="irSemana" data-d="${x.ws}"><span class="hist-n">${x.ws === weekStart(t) ? 'Esta semana' : br(x.ws) + ' – ' + br(addDays(x.ws, 6))}</span>
@@ -473,9 +508,9 @@ function abrirHistorico() {
           <div><b>${m28 === null ? '—' : m28 + '%'}</b><span>média de 4 semanas</span></div>
           <div><b>${semanas[0].pct}%</b><span>sucesso desta semana</span></div>
         </div>
-        ${tabs([{ v: 'dias', label: 'Dias', on: st.aba === 'dias' }, { v: 'semanas', label: 'Semanas', on: st.aba === 'semanas' }], 'aba')}
+        ${tabs([{ v: 'dias', label: 'Dias', on: st.aba === 'dias' }, { v: 'semanas', label: 'Semanas', on: st.aba === 'semanas' }, { v: 'fdias', label: 'Dias fechados', on: st.aba === 'fdias' }, { v: 'fsem', label: 'Semanas fechadas', on: st.aba === 'fsem' }], 'aba')}
         <div class="hist-lista">${corpo}</div>
-        <div class="tiny mt8">${st.aba === 'dias' ? 'Clique num dia para abri-lo. Dias encerrados mostram o percentual do encerramento.' : 'O sucesso da semana conta as recorrentes e as tarefas com data na semana. Clique para abrir a semana.'}</div>`,
+        <div class="tiny mt8">${st.aba === 'fdias' ? 'Toque num dia encerrado para ver o que foi feito e para onde foi cada pendência.' : st.aba === 'fsem' ? 'Toque numa semana fechada para ver o que foi decidido com cada pendência.' : st.aba === 'dias' ? 'Clique num dia para abri-lo. Dias encerrados mostram o percentual do encerramento.' : 'O sucesso da semana conta as recorrentes e as tarefas com data na semana. Clique para abrir a semana.'}</div>`,
       on: {
         aba: (d) => { st.aba = d.v; renderSheet(); },
         irDia: (d) => { ui.dia = d.d; closeSheet(); refresh(); },
@@ -506,17 +541,20 @@ function encerrarDia(D) {
   const recPend = it.recs.filter((o) => !o.done);
   const amanha = addDays(D, 1);
   const semanaJanela = weekStart(amanha); // se o dia for domingo, a janela é a próxima semana
-  const esc_ = {}; // id -> { op: 'amanha' | 'data' | 'semana', data }
+  const esc_ = {}; // id -> { op: 'hoje' | 'amanha' | 'data' | 'semana', data }
   for (const x of pend) esc_[x.id] = { op: 'amanha', data: addDays(D, 2) };
+  // "Hoje" = a data real de hoje (quando você encerra um dia passado, a tarefa vem para hoje;
+  // ao encerrar o próprio dia de hoje, ela continua hoje). Se hoje já é o "amanhã" do dia encerrado, não repete.
+  const OPS_DIA = [...(t !== amanha ? [['hoje', 'Hoje (' + br(t) + ')']] : []), ['amanha', 'Amanhã (' + br(amanha) + ')'], ['data', 'Outra data'], ['semana', 'Janela da semana']];
 
   openSheet(() => ({
     html: `<div class="sheet-t">Encerrar ${D === t ? 'o dia' : br(D)}</div>
       <div class="dia-pct"><b style="color:${pctColor(it.pct ?? 100)}">${it.pct ?? 100}%</b><div><div>${it.feitas} de ${it.total} feitas</div><div class="small">${it.total - it.feitas ? (it.total - it.feitas) + ' ficaram pendentes' : 'Nada ficou pendente. Ótimo dia!'}</div></div></div>
       ${bar(it.pct ?? 100, pctColor(it.pct ?? 100), 6)}
       ${pend.length ? `<div class="lbl mt12">Para o que ficou pendente, qual o novo prazo?</div>
-        <div class="row mb8" style="flex-wrap:wrap;gap:6px"><button class="pill" data-a="todas" data-v="amanha">Tudo para amanhã</button><button class="pill" data-a="todas" data-v="semana">Tudo para a janela da semana</button></div>
+        <div class="row mb8" style="flex-wrap:wrap;gap:6px">${t !== amanha ? '<button class="pill" data-a="todas" data-v="hoje">Tudo para hoje</button>' : ''}<button class="pill" data-a="todas" data-v="amanha">Tudo para amanhã</button><button class="pill" data-a="todas" data-v="semana">Tudo para a janela da semana</button></div>
         ${pend.map((x) => { const e = esc_[x.id]; return `<div class="fim-it"><div class="fim-t">${esc(x.title)}${x.date && x.date < D ? `<span class="tl-m">atrasada desde ${br(x.date)}</span>` : ''}</div>
-          <div class="chips">${[['amanha', 'Amanhã (' + br(amanha) + ')'], ['data', 'Outra data'], ['semana', 'Janela da semana']].map(([v, l]) => `<button class="chip ${e.op === v ? 'on' : ''}" data-a="op" data-id="${x.id}" data-v="${v}" aria-pressed="${e.op === v}">${l}</button>`).join('')}</div>
+          <div class="chips">${OPS_DIA.map(([v, l]) => `<button class="chip ${e.op === v ? 'on' : ''}" data-a="op" data-id="${x.id}" data-v="${v}" aria-pressed="${e.op === v}">${l}</button>`).join('')}</div>
           ${e.op === 'data' ? `<input type="date" class="mt8" data-ch="data" data-id="${x.id}" value="${e.data}" min="${amanha}" aria-label="Novo prazo de ${esc(x.title)}">` : ''}</div>`; }).join('')}
         <div class="tiny">"Janela da semana" deixa a tarefa sem dia marcado, em Meu dia, para você remanejar durante a semana.</div>` : ''}
       ${recPend.length ? `<div class="tiny mt12">${recPend.length} recorrente${recPend.length > 1 ? 's' : ''} não feita${recPend.length > 1 ? 's' : ''} (${recPend.map((o) => esc(o.r.t)).join(', ')}) — elas voltam sozinhas na próxima vez.</div>` : ''}
@@ -527,8 +565,14 @@ function encerrarDia(D) {
       todas: (d) => { for (const k of Object.keys(esc_)) esc_[k].op = d.v; renderSheet(); },
       cancelar: () => closeSheet(),
       confirmar: () => {
-        const conta = { amanha: 0, data: 0, semana: 0 };
+        const conta = { hoje: 0, amanha: 0, data: 0, semana: 0 };
         const movidos = [];
+        // retrato do dia, para o histórico de fechamentos
+        const itens = {
+          feitas: it.tarefas.filter((x) => x.done).map((x) => x.title).concat(it.recs.filter((o) => o.done).map((o) => o.r.t)),
+          pendentes: [],
+          recPend: recPend.map((o) => o.r.t)
+        };
         update((st) => {
           for (const x of pend) {
             const e = esc_[x.id];
@@ -536,12 +580,14 @@ function encerrarDia(D) {
             if (!y) continue;
             conta[e.op]++;
             movidos.push({ id: x.id, de: x.date || '', deSemana: x.semana || '' });
-            if (e.op === 'amanha') { y.date = amanha; y.semana = ''; }
+            if (e.op === 'hoje') { y.date = t; y.semana = ''; }
+            else if (e.op === 'amanha') { y.date = amanha; y.semana = ''; }
             else if (e.op === 'data') { y.date = e.data && e.data > D ? e.data : amanha; y.semana = ''; }
             else { y.date = ''; y.time = ''; y.semana = semanaJanela; }
+            itens.pendentes.push({ t: x.title, op: e.op, data: y.date || y.semana });
           }
           st.dias = st.dias || {};
-          st.dias[D] = { pct: it.pct, total: it.total, feitas: it.feitas, pend: pend.length, at: Date.now(), ...conta, movidos };
+          st.dias[D] = { pct: it.pct, total: it.total, feitas: it.feitas, pend: pend.length, at: Date.now(), ...conta, movidos, itens };
         });
         closeSheet();
         toast('Dia encerrado · ' + (it.pct ?? 100) + '% feito');
@@ -585,10 +631,12 @@ export function fecharSemana(D) {
       depois: () => { closeSheet(); toast('Dá para fechar a semana depois, no cartão do domingo'); },
       ok: () => {
         const conta = { janela: 0, segunda: 0, data: 0, remover: 0, feitas: 0 };
+        const itens = { tarefas: [], recs: recs.map((o) => ({ t: o.r.t, op: escR[o.key] })) };
         update((st) => {
           for (const x of tarefas) {
             const e = escT[x.id]; const y = st.todos.find((z) => z.id === x.id); if (!y) continue;
             conta[e.op]++;
+            itens.tarefas.push({ t: x.title, op: e.op, data: e.op === 'segunda' ? seg : e.op === 'data' ? (e.data && e.data >= seg ? e.data : seg) : '' });
             if (e.op === 'janela') { y.date = ''; y.time = ''; y.semana = seg; }
             else if (e.op === 'segunda') { y.date = seg; y.semana = ''; }
             else if (e.op === 'data') { y.date = e.data && e.data >= seg ? e.data : seg; y.semana = ''; }
@@ -601,7 +649,7 @@ export function fecharSemana(D) {
             addLog(st, { id: 'rec:' + o.key, title: o.r.t, cat: o.r.cat, pts: o.r.pts, src: 'rec', due: o.due, kind: o.r.kind, recId: o.r.id, level: recLevel(o.r, o.due) });
           }
           st.semanas = st.semanas || {};
-          st.semanas[ws] = { pct: stats.pct, pend: tarefas.length + recs.length, at: Date.now(), ...conta };
+          st.semanas[ws] = { pct: stats.pct, prev: stats.plannedCount, feitasN: stats.doneCount, pend: tarefas.length + recs.length, at: Date.now(), ...conta, itens };
         });
         closeSheet();
         toast('Semana fechada · ' + stats.pct + '% de sucesso');
