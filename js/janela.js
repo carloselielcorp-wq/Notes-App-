@@ -9,9 +9,10 @@ export function initJanela() {
 
   const luzes = document.createElement('div');
   luzes.id = 'mac-luzes';
-  luzes.innerHTML = '<button class="ml-f" data-j="fechar" aria-label="Fechar" title="Fechar"><svg viewBox="0 0 10 10"><path d="M3 3l4 4M7 3l-4 4"/></svg></button>'
-    + '<button class="ml-m" data-j="min" aria-label="Minimizar" title="Minimizar"><svg viewBox="0 0 10 10"><path d="M2.4 5h5.2"/></svg></button>'
-    + '<button class="ml-x" data-j="max" aria-label="Maximizar" title="Maximizar"><svg viewBox="0 0 10 10"><path class="ch" d="M2.8 7.2V3.4l3.8 3.8zM7.2 2.8v3.8L3.4 2.8z"/></svg></button>';
+  // do lado direito, na ordem do Windows: minimizar, maximizar (enquadrar) e fechar
+  luzes.innerHTML = '<button class="ml-m" data-j="min" aria-label="Minimizar" title="Minimizar"><svg viewBox="0 0 10 10"><path d="M2.4 5h5.2"/></svg></button>'
+    + '<button class="ml-x" data-j="max" aria-label="Maximizar" title="Maximizar"><svg viewBox="0 0 10 10"><path class="ch" d="M2.8 7.2V3.4l3.8 3.8zM7.2 2.8v3.8L3.4 2.8z"/></svg></button>'
+    + '<button class="ml-f" data-j="fechar" aria-label="Fechar" title="Fechar"><svg viewBox="0 0 10 10"><path d="M3 3l4 4M7 3l-4 4"/></svg></button>';
   document.body.appendChild(luzes);
   luzes.addEventListener('click', (e) => { const b = e.target.closest('[data-j]'); if (b) env(b.dataset.j); });
 

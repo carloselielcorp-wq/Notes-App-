@@ -26,10 +26,11 @@ import * as atas from './screens/atas.js';
 import * as checklist from './screens/checklist.js';
 import * as folgas from './screens/folgas.js';
 import * as cronograma from './screens/cronograma.js';
+import * as painelRk from './screens/painel.js';
 
 const ROUTES = {
   inicio: dia.render, // a tela inicial é o Meu dia
-  painel: inicio.render, // o painel antigo (To Do e recorrentes)
+  painel: painelRk.render, // ranking de 0 a 100 da semana / mês
   todo: todo.render,
   notas: notas.render,
   dia: dia.render,
