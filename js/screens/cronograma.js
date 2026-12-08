@@ -3,12 +3,12 @@
 // pautas discutidas, feedbacks, advertências, folgas respondidas, compras pedidas e recebidas e checklists concluídos.
 // Dá para filtrar por período e tipo, buscar e copiar/compartilhar como texto.
 import { get } from '../store.js';
-import { header, icon, refresh, toast, tabs } from '../ui.js';
+import { header, icon, refresh, toast, pctColor } from '../ui.js';
 import { today, addDays, weekStart, br, esc, norm, dow, DOW_FULL, iso } from '../util.js';
 import { TYPES } from './agenda.js';
 
 const ui = { periodo: 'semana', tipo: 'tudo', q: '', de: '', ate: '' };
-const TIPOS = { tarefa: ['Tarefa', 'todo', '#F97316'], rotina: ['Rotina', 'check', '#16A34A'], agenda: ['Agenda', 'cal', '#2F6BFF'], reuniao: ['Reunião / ata', 'clip', '#7C3AED'], pessoas: ['Pessoas', 'users', '#EC4899'], compras: ['Compras', 'cart', '#2F8A4E'], operacao: ['Operação', 'checklist', '#0D9488'] };
+const TIPOS = { tarefa: ['Tarefa', 'todo', '#F97316'], rotina: ['Rotina', 'check', '#16A34A'], agenda: ['Agenda', 'cal', '#2F6BFF'], reuniao: ['Reunião / ata', 'clip', '#7C3AED'], pessoas: ['Pessoas', 'users', '#EC4899'], compras: ['Compras', 'cart', '#EAB308'], operacao: ['Operação', 'checklist', '#0D9488'] };
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const dataDe = (v) => (!v ? '' : typeof v === 'number' ? iso(new Date(v)) : String(v).slice(0, 10));
 
@@ -77,22 +77,28 @@ export function render() {
   const nomeDia = (d) => d === t ? 'Hoje' : d === addDays(t, -1) ? 'Ontem' : cap(DOW_FULL[dow(d)]);
   const contaTipo = (k) => todos.filter((x) => x.tipo === k).length;
 
-  const corpo = dias.map(([d, xs]) => `<section class="card cr-dia">
-      <div class="card-h"><span class="t">${esc(nomeDia(d))}, ${br(d)}</span><span class="grow"></span><span class="small">${xs.length} ${xs.length === 1 ? 'item' : 'itens'}${fech[d] ? ' · dia encerrado com ' + (fech[d].pct ?? 100) + '%' : ''}</span></div>
-      <ol class="cr-linha">${xs.map((x) => { const [nome, ic, cor] = TIPOS[x.tipo]; return `<li style="--c:${cor}"><span class="cr-h">${esc(x.h || '')}</span><span class="cr-ic" title="${nome}">${icon(ic, 14)}</span><span class="cr-t">${esc(x.t)}${x.m ? `<small>${esc(x.m)}</small>` : ''}</span></li>`; }).join('')}</ol>
-    </section>`).join('');
+  const corpo = dias.map(([d, xs]) => {
+    const f = fech[d];
+    const pct = f ? (f.pct ?? 100) : null;
+    return `<section class="cr2-dia">
+      <header class="cr2-dh"><span class="cr2-dn">${esc(nomeDia(d))}</span><span class="cr2-dd">${br(d)}</span><span class="grow"></span>
+        ${pct !== null ? `<span class="cr2-fech" title="Dia encerrado"><i style="background:${pctColor(pct)}"></i>${pct}%</span>` : ''}<span class="cr2-dc">${xs.length}</span></header>
+      <ul class="cr2-l">${xs.map((x) => { const [nome, , cor] = TIPOS[x.tipo]; return `<li><span class="cr2-h">${esc(x.h || '')}</span><i class="cr2-dot" style="background:${cor}" title="${nome}"></i><span class="cr2-t">${esc(x.t)}${x.m ? `<small>${esc(x.m)}</small>` : ''}</span></li>`; }).join('')}</ul>
+    </section>`;
+  }).join('');
 
+  const PER = [['hoje', 'Hoje'], ['ontem', 'Ontem'], ['semana', 'Semana'], ['semanaPassada', 'Sem. passada'], ['mes', 'Mês'], ['mesPassado', 'Mês passado'], ['outro', 'Datas']];
   return {
     html: `${header('Cronograma', 'O que você fez ou resolveu em cada dia')}
-      <div class="cr-filtros">
-        ${tabs([['hoje', 'Hoje'], ['ontem', 'Ontem'], ['semana', 'Esta semana'], ['semanaPassada', 'Semana passada'], ['mes', 'Este mês'], ['mesPassado', 'Mês passado'], ['outro', 'Escolher datas']].map(([v, label]) => ({ v, label, on: ui.periodo === v })), 'periodo')}
-        ${ui.periodo === 'outro' ? `<div class="row mt8" style="gap:8px;flex-wrap:wrap"><label class="small">De <input type="date" data-ch="de" value="${de}" max="${t}"></label><label class="small">Até <input type="date" data-ch="ate" value="${ate}" max="${t}"></label></div>` : ''}
-        <div class="chips mt8"><button class="chip ${ui.tipo === 'tudo' ? 'on' : ''}" data-a="tipo" data-v="tudo">Tudo (${todos.length})</button>${Object.entries(TIPOS).filter(([k]) => contaTipo(k)).map(([k, [nome]]) => `<button class="chip ${ui.tipo === k ? 'on' : ''}" data-a="tipo" data-v="${k}">${nome} (${contaTipo(k)})</button>`).join('')}</div>
-        <div class="row mt8" style="gap:8px"><input type="search" class="grow" data-in="q" value="${esc(ui.q)}" placeholder="Buscar no cronograma" aria-label="Buscar no cronograma" id="cr-q">
-          <button class="btn" data-a="copiar" ${lista.length ? '' : 'disabled'}>${icon('share', 16)} Copiar / enviar</button></div>
+      <div class="cr2-filtros">
+        <div class="seg cr2-per" role="group" aria-label="Período">${PER.map(([v, l]) => `<button class="${ui.periodo === v ? 'on' : ''}" data-a="periodo" data-v="${v}" aria-pressed="${ui.periodo === v}">${l}</button>`).join('')}</div>
+        ${ui.periodo === 'outro' ? `<div class="row" style="gap:8px;flex-wrap:wrap"><label class="small">De <input type="date" data-ch="de" value="${de}" max="${t}"></label><label class="small">Até <input type="date" data-ch="ate" value="${ate}" max="${t}"></label></div>` : ''}
+        <div class="cr2-tipos"><button class="cr2-tp ${ui.tipo === 'tudo' ? 'on' : ''}" data-a="tipo" data-v="tudo">Tudo <em>${todos.length}</em></button>${Object.entries(TIPOS).filter(([k]) => contaTipo(k)).map(([k, [nome, , cor]]) => `<button class="cr2-tp ${ui.tipo === k ? 'on' : ''}" data-a="tipo" data-v="${k}"><i style="background:${cor}"></i>${nome} <em>${contaTipo(k)}</em></button>`).join('')}</div>
+        <div class="cr2-busca"><span class="cr2-bi">${icon('search', 14)}</span><input type="search" data-in="q" value="${esc(ui.q)}" placeholder="Buscar" aria-label="Buscar no cronograma" id="cr-q">
+          <button class="lnk small" data-a="copiar" ${lista.length ? '' : 'disabled'}>Copiar / enviar</button></div>
       </div>
-      <div class="small cr-resumo">${br(de)}${de !== ate ? ' a ' + br(ate) : ''} · ${lista.length} ${lista.length === 1 ? 'registro' : 'registros'} em ${dias.length} ${dias.length === 1 ? 'dia' : 'dias'}</div>
-      ${corpo || '<div class="empty">Nada registrado neste período. O que você concluir no app (tarefas, rotinas, reuniões, compras…) aparece aqui sozinho.</div>'}`,
+      <div class="cr2-resumo">${br(de)}${de !== ate ? ' a ' + br(ate) : ''} · ${lista.length} ${lista.length === 1 ? 'registro' : 'registros'} em ${dias.length} ${dias.length === 1 ? 'dia' : 'dias'}</div>
+      ${corpo ? `<div class="card cr2">${corpo}</div>` : '<div class="empty">Nada registrado neste período. O que você concluir no app (tarefas, rotinas, reuniões, compras…) aparece aqui sozinho.</div>'}`,
     on: {
       periodo: (d) => { ui.periodo = d.v; refresh(); },
       de: (v) => { ui.de = v; refresh(); },
