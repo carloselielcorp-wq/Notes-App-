@@ -3,7 +3,7 @@
 // ao abrir o app pela primeira vez, o aviso aparece em "Avisos do dia" (e no sininho do topo).
 import { get, update } from './store.js';
 import { toast } from './ui.js';
-import { today, addDays, addMonths, monthLen, uid, norm } from './util.js';
+import { today, addDays, addMonths, monthLen, uid, norm, br } from './util.js';
 
 const LINHA = '.tl:not(.tl-add), .item, .fim-it, .nn-item';
 
@@ -75,7 +75,7 @@ export function marcarAviso(t, origem, rota, dia = addDays(today(), 1)) {
     st.avisos = (st.avisos || []).filter((a) => !a.feito || a.feitoEm >= addDays(today(), -30)); // limpa os antigos
     st.avisos.push({ id: uid(), t, origem, rota: rota || '', dia, criado: today(), feito: false });
   });
-  toast('🔔 Amanhã: ' + t);
+  toast('🔔 ' + (dia === addDays(today(), 1) ? 'Amanhã' : br(dia)) + ': ' + t);
 }
 // aviso que repete (toda semana / todo mês): ao marcar feito, já programa o próximo
 export function proximaData(a, base) {

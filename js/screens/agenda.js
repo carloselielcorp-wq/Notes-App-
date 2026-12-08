@@ -5,6 +5,7 @@ import { occurrences } from '../logic.js';
 import { today, br, esc, monthKey, addMonths, monthName, monthLen, dow, addDays, uid, longDate, weekStart, DOW_SHORT, DOW_FULL, nowTime, fmtNum, norm } from '../util.js';
 import { openTask } from './tasksheet.js';
 import { programarAviso } from './avisos.js';
+import { marcarAviso } from '../avisos.js';
 import { salvarAnexo, removerArquivo, verAnexo, tamanhoTxt } from '../anexos.js';
 
 export const TYPES = {
@@ -229,7 +230,9 @@ export function render() {
               { label: 'Passar para o dia seguinte', icone: 'next', fn: () => { update((s2) => { const x = s2.agenda.find((y) => y.id === id); if (x) { if (x.ate && x.ate > x.date) x.ate = addDays(x.ate, 1); x.date = addDays(x.date, 1); } }); toast('Passou para ' + br(addDays(e.date, 1))); } },
               '-', { label: 'Excluir', icone: 'trash', perigo: true, fn: () => comDesfazer('agenda-del:' + id, `[data-id="${id}"]`, 'excluir', () => update((s2) => { s2.agenda = s2.agenda.filter((x) => x.id !== id); }), 'Compromisso excluído') });
           }
-          return itens;
+          const al = alertasEvento(ev, src, id); // alertas antes do "Excluir"
+          const k = itens.findIndex((x) => x && x.perigo);
+          return k > 0 ? [...itens.slice(0, k - 1), '-', ...al, ...itens.slice(k - 1)] : [...itens, '-', ...al];
         }
         const dia = alvo.closest('[data-d]');
         const d = dia && /^\d{4}-\d{2}-\d{2}$/.test(dia.dataset.d) ? dia.dataset.d : '';
@@ -772,4 +775,19 @@ export function abrirExtra(id, preset = {}) {
   });
   function marcadasAgora() { return new Set(d.dias.map((x) => x.data)); }
   setTimeout(() => { if (!ex) document.getElementById('x-nm')?.focus(); }, 60);
+}
+// botão direito num compromisso: alerta para amanhã, na véspera ou no próprio dia
+function alertasEvento(el, src, id) {
+  const e = src === 'agenda' ? (get().agenda || []).find((x) => x.id === id) : null;
+  const nome = String((e && e.title) || el.getAttribute('title') || el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 120);
+  if (!nome) return [];
+  const col = el.closest('[data-d]');
+  const dia = e ? e.date : (col && /^\d{4}-\d{2}-\d{2}$/.test(col.dataset.d) ? col.dataset.d : '');
+  const t = (e && e.time ? e.time + ' · ' : '') + nome + (dia ? ' (' + br(dia) + ')' : '');
+  const amanha = addDays(today(), 1);
+  const avisar = (d) => () => marcarAviso(t, 'Agenda', '#/agenda', d);
+  const itens = [{ label: 'Me avisar amanhã', icone: 'bell', fn: avisar(amanha) }];
+  if (dia && addDays(dia, -1) > amanha) itens.push({ label: 'Avisar na véspera · ' + br(addDays(dia, -1)), icone: 'bell', fn: avisar(addDays(dia, -1)) });
+  if (dia && dia > amanha) itens.push({ label: 'Avisar no dia · ' + br(dia), icone: 'bell', fn: avisar(dia) });
+  return itens;
 }
