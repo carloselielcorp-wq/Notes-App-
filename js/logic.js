@@ -175,6 +175,8 @@ export function dayAlerts() {
   const s = get();
   const t = today();
   const out = [];
+  // avisos que você marcou ("Me avisar amanhã") vêm primeiro
+  for (const a of s.avisos || []) if (!a.feito && a.dia <= t) out.push({ title: a.t, sub: '🔔 Você marcou' + (a.origem ? ' · ' + a.origem : ''), level: 'alta', aviso: a.id, rota: a.rota });
   for (const o of occurrences(t, addDays(t, 2))) {
     if (o.done || !o.r.imp || (o.r.kind === 'daily' && o.due !== t)) continue;
     out.push({ title: o.r.t, sub: o.due === t ? 'Hoje' + (o.r.time ? ' · ' + o.r.time.toLowerCase() : '') : 'Até ' + o.due.slice(8, 10) + '/' + o.due.slice(5, 7), level: o.due === t ? 'urgente' : 'alta' });

@@ -5,7 +5,7 @@
 // Compras recorrentes (semanal, quinzenal, mensal, a cada X dias) entram sozinhas em "A comprar".
 import { get, update, LOJAS } from '../store.js';
 import { header, icon, tabs, chips, lojaTabs, lojaEscolha, opcoesDaLinha, refresh, openSheet, closeSheet, renderSheet, toast, comDesfazer, bar, pctColor } from '../ui.js';
-import { today, br, esc, uid, norm, monthKey, addDays, weekStart, monthLen, diffDays, dow, DOW_FULL, DOW_SHORT } from '../util.js';
+import { today, br, esc, uid, norm, monthKey, addDays, addMonths, monthName, weekStart, monthLen, diffDays, dow, DOW_FULL, DOW_SHORT, janelas, fimDoMes } from '../util.js';
 import { LOJA_TABS } from './pessoas.js';
 import { toggleTodo } from '../logic.js';
 
@@ -125,8 +125,8 @@ export const MOTIVOS = ['Aguardando orçamento', 'Aguardando aprovação', 'Sem 
 
 const ui = { loja: 'Todos', aba: 'comprar', lojaNova: LOJAS[0] };
 
-// Indicador do mês, por loja (igual ao da Manutenção): começa em 100%, cai quando uma compra
-// passa do prazo ou fica ⏸ aguardando, e volta a subir quando ela chega (Recebido).
+// Indicador do mês, por loja (igual ao da Manutenção): só fica em 100% quando tudo chegou (Recebido).
+// O que ainda está para comprar, pedido, aguardando ou jogado para outra janela continua pendente.
 // Prazo: a data "para"; sem data, 7 dias depois de entrar (urgente: 1 dia; pedido: 7 dias depois do pedido).
 export const prazoCompra = (c) => c.para || addDays(c.status === 'pedido' && c.pedidoEm ? c.pedidoEm : c.criado || today(), c.urg ? 1 : 7);
 export function comprasIndicador(loja) {
@@ -136,8 +136,8 @@ export function comprasIndicador(loja) {
   const abertos = xs.filter((c) => c.status !== 'recebido');
   const aguardando = abertos.filter((c) => c.status === 'aguardando').length;
   const atrasados = abertos.filter((c) => c.status !== 'aguardando' && prazoCompra(c) < t).length;
-  const tot = recebidos.length + abertos.length, pend = atrasados + aguardando;
-  return { pct: !tot ? 100 : pend ? Math.min(99, Math.floor(((tot - pend) / tot) * 100)) : 100, tot, pend, emDia: tot - pend, atrasados, aguardando, recebidos: recebidos.length };
+  const tot = recebidos.length + abertos.length, pend = abertos.length; // só 100% quando tudo chegou
+  return { pct: !tot ? 100 : pend ? Math.min(99, Math.floor((recebidos.length / tot) * 100)) : 100, tot, pend, emDia: recebidos.length, atrasados, aguardando, recebidos: recebidos.length };
 }
 
 export function render() {
@@ -201,10 +201,11 @@ export function render() {
   // em dia no mês, por loja: uma linha discreta (o detalhe fica ao passar o mouse)
   const indLoja = (l) => {
     const ind = comprasIndicador(l);
-    const det = ind.tot ? [ind.emDia + ' de ' + ind.tot + ' em dia', ind.atrasados ? ind.atrasados + ' atrasado' + (ind.atrasados > 1 ? 's' : '') : ''].filter(Boolean).join(' · ') : 'nenhuma compra no mês';
+    const det = ind.tot ? [ind.recebidos + ' de ' + ind.tot + ' recebido' + (ind.tot > 1 ? 's' : ''), ind.pend ? ind.pend + ' pendente' + (ind.pend > 1 ? 's' : '') : '', ind.atrasados ? ind.atrasados + ' atrasado' + (ind.atrasados > 1 ? 's' : '') : ''].filter(Boolean).join(' · ') : 'nenhuma compra no mês';
     return `<span class="cp-ind" title="${esc(det)}"><span>${esc(l)}</span><span class="cp-ind-b">${bar(ind.pct, pctColor(ind.pct), 4)}</span><b style="color:${pctColor(ind.pct)}">${ind.pct}%</b></span>`;
   };
-  const indLinha = `<div class="cp-inds" title="Começa o mês em 100%; cai quando uma compra passa do prazo e volta a subir quando chega."><span class="tiny">Em dia no mês</span>${(ui.loja === 'Todos' ? LOJAS : [ui.loja]).map(indLoja).join('')}</div>`;
+  const fechC = (s.fechCompras || {})[monthKey(t)];
+  const indLinha = `<div class="cp-inds" title="Só fica em 100% quando tudo chegou. O que foi para outra janela continua pendente."><span class="tiny">Concluído no mês</span>${(ui.loja === 'Todos' ? LOJAS : [ui.loja]).map(indLoja).join('')}<span class="grow"></span><button class="pill" data-a="encerrar">${fechC ? '✓ Encerrado em ' + br(fechC.dia) : 'Encerrar o mês'}</button></div>`;
 
   return {
     html: `${header('Compras', por.comprar.length ? `${por.comprar.length} a comprar${urg ? ' · ' + urg + ' urgente' + (urg > 1 ? 's' : '') : ''}` : 'Listas de compras das lojas')}
@@ -250,6 +251,8 @@ export function render() {
       recAbrir: (d) => abrirRec(d.id),
       cats: () => abrirCats(),
       copiar: () => copiarLista(por[ui.aba]),
+      encerrar: () => encerrarMesCompras(),
+      adiar: (d) => adiar(d.id),
       menu: menuCompras
     }
   };
@@ -328,6 +331,7 @@ function abrirCompra(id) {
         ${d.status === 'comprar' || d.status === 'aguardando' ? '<button class="btn" data-a="pedir">Comprei (pedido feito)</button>' : ''}
         ${d.status === 'pedido' ? '<button class="btn" data-a="chegou">Chegou</button><button class="btn" data-a="voltar">Voltar para A comprar</button>' : ''}
         ${d.status === 'recebido' ? '<button class="btn" data-a="voltar">Voltar para A comprar</button>' : ''}
+        ${d.status !== 'recebido' ? '<button class="btn" data-a="adiar">Não deu · outra janela</button>' : ''}
         ${!d.recId ? '<button class="btn" data-a="tornarRec">↻ Tornar recorrente</button>' : ''}
       </div>
       <div class="actions"><button class="btn danger" data-a="del">Excluir</button><span class="grow"></span><button class="btn primary" data-a="save">Salvar</button></div>`,
@@ -336,6 +340,7 @@ function abrirCompra(id) {
       un: (x) => { d.un = x.v; renderSheet(); }, cat: (x) => { d.cat = x.v; renderSheet(); }, loja: (x) => { d.loja = x.v; renderSheet(); }, urg: (x) => { d.urg = !!x.v; renderSheet(); },
       pedir: () => { salvar(); mudar(id, { status: 'pedido', pedidoEm: today(), motivo: '', desde: '', previsao: '' }); closeSheet(); toast('Pedido feito · aguardando chegar'); },
       chegou: () => { salvar(); mudar(id, { status: 'recebido', recebidoEm: today() }); closeSheet(); toast(d.item + ' recebido'); },
+      adiar: () => { salvar(); adiar(id); },
       tornarRec: () => abrirRec(null, { item: d.item, qtd: d.qtd, un: d.un, cat: d.cat, loja: d.loja, forn: d.forn }),
       voltar: () => { salvar(); mudar(id, { status: 'comprar', pedidoEm: '', recebidoEm: '', motivo: '', desde: '', previsao: '' }); closeSheet(); toast('De volta em A comprar'); },
       del: () => { closeSheet(); comDesfazer('compra-del:' + id, `[data-id="${id}"]`, 'excluir', () => update((st) => { st.compras = st.compras.filter((c) => c.id !== id); }), d.item + ' excluído'); },
@@ -456,6 +461,7 @@ function menuCompras(alvo) {
   if (!c) return null;
   return [{ label: 'Abrir / editar', icone: 'pencil', fn: () => abrirCompra(id) },
     ...opcoesDaLinha(row, [['[data-a="pedir"]', 'Comprei (pedido feito)', 'cart'], ['[data-a="receber"]', 'Chegou (recebido)', 'check'], ['[data-a="travar"]', '⏸ Aguardando… (com motivo)', 'clock'], ['[data-a="retomar"]', 'Retomar (A comprar)', 'back'], ['[data-a="denovo"]', 'Comprar de novo', 'plus']]),
+    ...(c.status !== 'recebido' ? [{ label: 'Não deu · jogar para outra janela', icone: 'clock', fn: () => adiar(id) }] : []),
     ...(c.recId ? [] : [{ label: '↻ Tornar recorrente', icone: 'clock', fn: () => abrirRec(null, { item: c.item, qtd: c.qtd, un: c.un, cat: c.cat, loja: c.loja, forn: c.forn }) }]),
     '-', { label: 'Excluir', icone: 'trash', perigo: true, fn: () => comDesfazer('compra-del:' + id, `[data-id="${id}"]`, 'excluir', () => update((st) => { st.compras = st.compras.filter((x) => x.id !== id); }), c.item + ' excluído') }];
 }
@@ -519,4 +525,74 @@ function montarCarrinho(todoId) {
       }
     };
   });
+}
+// ---------- Não deu: jogar para outra janela (novo prazo) ----------
+function adiar(id) {
+  const c = (get().compras || []).find((x) => x.id === id);
+  if (!c) return;
+  const t = today();
+  const st = { prazo: janelas(t)[0][2] };
+  openSheet(() => ({
+    html: `<div class="sheet-t">Não deu · jogar para outra janela</div>
+      <div class="small mb8"><b>${esc(c.item)}</b>${qtdTxt(c) ? ' · ' + esc(qtdTxt(c)) : ''} · ${esc(c.loja)}${c.para ? ' · era para ' + br(c.para) : ''}. Continua pendente no mês até chegar.</div>
+      <div class="field"><span class="lbl">Nova janela</span>${chips(janelas(t).map(([, l, dt]) => ({ v: dt, label: l, on: st.prazo === dt })), 'jan')}</div>
+      <div class="field"><label for="cp-prazo">Ou outra data</label><input id="cp-prazo" type="date" data-ch="prazo" value="${esc(st.prazo)}" min="${t}" style="width:170px"></div>
+      <div class="actions"><button class="btn" data-a="fechar">Cancelar</button><button class="btn primary" data-a="ok">Jogar para ${br(st.prazo)}</button></div>`,
+    on: {
+      jan: (x) => { st.prazo = x.v; renderSheet(); },
+      prazo: (v) => { if (v) { st.prazo = v; renderSheet(); } },
+      fechar: () => closeSheet(),
+      ok: () => { mudar(id, { para: st.prazo, adiada: (c.adiada || 0) + 1 }); closeSheet(); toast(c.item + ' · nova janela até ' + br(st.prazo)); }
+    }
+  }));
+}
+
+// ---------- Encerrar o mês (mesmo sistema do encerrar o dia e da semana) ----------
+// Para cada item que não chegou: chegou (marcar agora), janela do próximo mês, outra data ou não comprar mais.
+function encerrarMesCompras() {
+  const t = today();
+  const mk = monthKey(t), prox = addMonths(mk, 1);
+  const pend = (get().compras || []).filter((c) => c.status !== 'recebido').sort((a, b) => a.loja.localeCompare(b.loja) || a.item.localeCompare(b.item));
+  const ind = comprasIndicador('Todos');
+  const fech = (get().fechCompras || {})[mk];
+  const esc0 = {}; for (const c of pend) esc0[c.id] = { op: 'proxmes', data: fimDoMes(prox) };
+  const OPS = [['proxmes', 'Janela de ' + monthName(prox).toLowerCase()], ['data', 'Outra data'], ['chegou', 'Chegou'], ['remover', 'Não comprar mais']];
+  const stTxt = (c) => (c.status === 'pedido' ? 'pedido feito' + (c.pedidoEm ? ' em ' + br(c.pedidoEm) : '') : c.status === 'aguardando' ? '⏸ ' + (c.motivo || 'aguardando') : c.para ? (c.para < t ? 'atrasado desde ' : 'para ') + br(c.para) : 'a comprar');
+  openSheet(() => ({
+    html: `<div class="sheet-t">Encerrar ${monthName(mk).toLowerCase()} · Compras</div>
+      <div class="dia-pct"><b style="color:${pctColor(ind.pct)}">${ind.pct}%</b><div><div>Concluído no mês</div><div class="small">${ind.recebidos} de ${ind.tot} recebidos · ${pend.length ? pend.length + ' pendente' + (pend.length > 1 ? 's' : '') : 'nada pendente'}</div></div></div>
+      ${bar(ind.pct, pctColor(ind.pct), 6)}
+      ${fech ? `<div class="tiny mt8">Já encerrado em ${br(fech.dia)}. Pode encerrar de novo para remanejar o que ainda ficou.</div>` : ''}
+      ${pend.length ? `<div class="lbl mt12">O que não chegou: o que fazer com cada item?</div>
+        <div class="row mb8" style="flex-wrap:wrap;gap:6px"><button class="pill" data-a="todas" data-v="proxmes">Tudo para ${monthName(prox).toLowerCase()}</button></div>
+        ${pend.map((c) => { const e = esc0[c.id]; return `<div class="fim-it"><div class="fim-t">${esc(c.item)}<span class="tl-m">${esc([qtdTxt(c), c.loja, stTxt(c)].filter(Boolean).join(' · '))}</span></div>
+          <div class="chips">${OPS.map(([v, l]) => `<button class="chip ${e.op === v ? 'on' : ''} ${v === 'remover' ? 'danger' : ''}" data-a="op" data-id="${c.id}" data-v="${v}" aria-pressed="${e.op === v}">${l}</button>`).join('')}</div>
+          ${e.op === 'data' ? `<input type="date" class="mt8" data-ch="data" data-id="${c.id}" value="${e.data}" min="${t}" aria-label="Nova data de ${esc(c.item)}">` : ''}</div>`; }).join('')}` : '<div class="empty">Tudo chegou neste mês. Ótimo trabalho!</div>'}
+      <div class="actions"><button class="btn" data-a="fechar">Decidir depois</button><button class="btn primary" data-a="ok">Encerrar o mês</button></div>`,
+    on: {
+      op: (d) => { esc0[d.id].op = d.v; renderSheet(); },
+      data: (v, d) => { esc0[d.id].data = v; },
+      todas: (d) => { for (const k of Object.keys(esc0)) esc0[k].op = d.v; renderSheet(); },
+      fechar: () => closeSheet(),
+      ok: () => {
+        const itens = [];
+        const conta = { proxmes: 0, data: 0, chegou: 0, remover: 0 };
+        update((st) => {
+          for (const c of pend) {
+            const e = esc0[c.id]; const y = (st.compras || []).find((x) => x.id === c.id); if (!y) continue;
+            conta[e.op]++;
+            const para = e.op === 'data' && e.data && e.data >= t ? e.data : fimDoMes(prox);
+            itens.push({ t: y.item, loja: y.loja, op: e.op, data: e.op === 'proxmes' || e.op === 'data' ? para : '' });
+            if (e.op === 'chegou') Object.assign(y, { status: 'recebido', recebidoEm: t });
+            else if (e.op === 'remover') st.compras = st.compras.filter((x) => x.id !== c.id);
+            else Object.assign(y, { para, adiada: (y.adiada || 0) + 1 });
+          }
+          st.fechCompras = st.fechCompras || {};
+          st.fechCompras[mk] = { dia: t, at: Date.now(), pct: ind.pct, tot: ind.tot, recebidos: ind.recebidos, ...conta, itens };
+        });
+        closeSheet();
+        toast(monthName(mk) + ' encerrado · ' + ind.pct + '% concluído');
+      }
+    }
+  }));
 }

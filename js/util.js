@@ -44,3 +44,15 @@ export const fmtNum = (n, dec = 1) => {
 };
 
 export const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
+
+// Janelas para remanejar o que não deu para fazer (Manutenção e Compras): o prazo vira o último dia da janela.
+export const fimDoMes = (mk) => mk + '-' + String(monthLen(mk)).padStart(2, '0');
+export function janelas(t) {
+  const mk = monthKey(t), prox = addMonths(mk, 1);
+  const out = [];
+  if (weekEnd(t) > t) out.push(['semana', 'Esta semana (até ' + br(weekEnd(t)) + ')', weekEnd(t)]);
+  out.push(['proxsemana', 'Próxima semana (até ' + br(addDays(weekEnd(t), 7)) + ')', addDays(weekEnd(t), 7)]);
+  if (fimDoMes(mk) > t && fimDoMes(mk) !== weekEnd(t)) out.push(['mes', 'Janela do mês (até ' + br(fimDoMes(mk)) + ')', fimDoMes(mk)]);
+  out.push(['proxmes', 'Janela de ' + monthName(prox).toLowerCase(), fimDoMes(prox)]);
+  return out;
+}

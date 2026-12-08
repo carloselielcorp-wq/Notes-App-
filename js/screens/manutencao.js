@@ -5,12 +5,12 @@ import { get, update, LOJAS } from '../store.js';
 import { header, icon, tabs, chips, lojaTabs, lojaEscolha, opcoesDaLinha, bar, refresh, openSheet, closeSheet, renderSheet, toast, pctColor, comDesfazer } from '../ui.js';
 import { maintStatus, addLog, removeLog } from '../logic.js';
 import { aiPriority, aiPoints } from '../ai.js';
-import { today, br, esc, uid, addDays, monthKey, addMonths, monthName } from '../util.js';
+import { today, br, esc, uid, addDays, monthKey, addMonths, monthName, janelas, fimDoMes } from '../util.js';
 import { LOJA_TABS } from './pessoas.js';
 
 const ui = { month: null, tab: 'open', loja: 'Todos' };
 const ST = { late: ['var(--red)', 'Atrasada'], soon: ['var(--amber)', 'Vence em breve'], ok: ['var(--green)', 'No prazo'], wait: ['var(--amber)', 'Aguardando'], done: ['var(--green)', 'Concluída'] };
-export const MOTIVOS_MANUT = ['Autorização de orçamento', 'Aprovação da diretoria', 'Aguardando peça', 'Aguardando técnico', 'Aguardando fornecedor', 'Sem verba no momento'];
+export const MOTIVOS_MANUT = ['Não deu tempo', 'Autorização de orçamento', 'Aprovação da diretoria', 'Aguardando peça', 'Aguardando técnico', 'Aguardando fornecedor', 'Sem verba no momento'];
 const ETAPAS = [
   ['open', '1', 'Abertas', 'O que precisa ser feito. Quando resolver, toque em “Concluir”. Se não der para realizar agora, toque em “Não deu” e escolha o motivo e o novo prazo.'],
   ['done', '2', 'Concluídas', 'O que foi resolvido neste mês, no prazo ou com atraso.'],
@@ -20,7 +20,6 @@ const effDue = (m) => m.newDue || m.due;
 // Cada manutenção pertence a um mês (m.mes). Sem data específica, o prazo é o último dia desse mês.
 export const mesDe = (m) => m.mes || monthKey(m.due);
 const comData = (m) => (m.mes ? !!m.dataFixa : true);
-const fimDoMes = (mk) => mk + '-' + String(new Date(Number(mk.slice(0, 4)), Number(mk.slice(5, 7)), 0).getDate()).padStart(2, '0');
 const mesCurto = (mk) => monthName(mk).slice(0, 3).toLowerCase() + '/' + mk.slice(2, 4);
 const naLoja = (m, l = ui.loja) => l === 'Todos' || m.loja === l;
 // Aguardando com novo prazo num mês seguinte: o registro fica no mês de origem (ex.: dezembro),
@@ -28,26 +27,26 @@ const naLoja = (m, l = ui.loja) => l === 'Todos' || m.loja === l;
 const mesNovo = (m) => (m.state === 'wait' && m.newDue ? monthKey(m.newDue) : '');
 const transferida = (m) => !!mesNovo(m) && mesNovo(m) > mesDe(m);
 
-// Indicador do mês, por loja: começa em 100%, cai quando uma manutenção passa do prazo sem ser feita
-// ou fica aguardando, e volta a subir assim que ela é concluída. Só é 100% sem nenhuma pendência no mês.
-// O que ficou aguardando algo fora do seu controle (orçamento, diretoria…) não conta.
+// Indicador do mês, por loja: só chega a 100% quando tudo do mês foi concluído.
+// O que ainda está aberto (mesmo no prazo), aguardando ou jogado para outra janela continua pendente
+// no mês de origem até ser concluído (m.movidas guarda os meses por onde ela passou).
+const passou = (m, mk) => (m.movidas || []).includes(mk);
 export function monthIndicator(mk, loja = 'Todos') {
   const s = get();
   const t = today();
   const cur = monthKey(t);
   const conta = s.maint.filter((m) => naLoja(m, loja));
-  // concluídas: as do mês e as que eram deste mês e foram corrigidas depois
-  const feitas = conta.filter((m) => m.state === 'done' && (monthKey(m.doneAt) === mk || mesDe(m) === mk));
-  // abertas do mês (no mês atual, também as atrasadas que vieram de meses anteriores)
-  const abertas = conta.filter((m) => m.state === 'open' && (mesDe(m) === mk || (mk === cur && mesDe(m) < cur)));
-  // aguardando: pendência até ser resolvida (no mês de origem, no mês do novo prazo e, no mês atual, as que vieram de antes)
-  const aguardando = conta.filter((m) => m.state === 'wait' && (mesDe(m) === mk || mesNovo(m) === mk || (mk === cur && mesDe(m) < cur)));
-  const atrasada = (m) => mk < cur || m.due < t;
+  // concluídas: as do mês e as que eram deste mês e foram concluídas depois
+  const feitas = conta.filter((m) => m.state === 'done' && (monthKey(m.doneAt) === mk || mesDe(m) === mk || passou(m, mk)));
+  // abertas do mês (no mês atual, também as que vieram de meses anteriores)
+  const abertas = conta.filter((m) => m.state === 'open' && (mesDe(m) === mk || passou(m, mk) || (mk === cur && mesDe(m) < cur)));
+  const aguardando = conta.filter((m) => m.state === 'wait' && (mesDe(m) === mk || mesNovo(m) === mk || passou(m, mk) || (mk === cur && mesDe(m) < cur)));
+  const atrasada = (m) => mk < cur || effDue(m) < t;
   const feitasAtraso = feitas.filter((m) => m.doneAt > effDue(m)).length;
   const abertasAtraso = abertas.filter(atrasada).length;
   const tot = feitas.length + abertas.length + aguardando.length;
-  const pend = abertasAtraso + aguardando.length; // concluiu (mesmo com atraso) = pendência corrigida
-  return { pct: !tot ? 100 : pend ? Math.min(99, Math.floor(((tot - pend) / tot) * 100)) : 100, emDia: tot - pend, tot, pend, atrasadas: abertasAtraso, aguardando: aguardando.length, comAtraso: feitasAtraso, feitas: feitas.length };
+  const pend = abertas.length + aguardando.length;
+  return { pct: !tot ? 100 : pend ? Math.min(99, Math.floor((feitas.length / tot) * 100)) : 100, emDia: feitas.length, tot, pend, abertas: abertas.length, atrasadas: abertasAtraso, aguardando: aguardando.length, comAtraso: feitasAtraso, feitas: feitas.length };
 }
 
 export function render() {
@@ -87,20 +86,22 @@ export function render() {
   const nav = `<div class="between mb8"><button class="ibtn" data-a="prev" aria-label="Mês anterior">${icon('back', 18)}</button><b>${monthName(mk)} ${mk.slice(0, 4)}</b><button class="ibtn" data-a="next" aria-label="Próximo mês" ${mk >= addMonths(cur, 12) ? 'disabled style="opacity:.3"' : ''}>${icon('next', 18)}</button></div>`;
   const indLoja = (l) => {
     const ind = monthIndicator(mk, l);
-    const det = ind.tot ? [ind.emDia + ' de ' + ind.tot + ' em dia', ind.atrasadas ? ind.atrasadas + ' atrasada' + (ind.atrasadas > 1 ? 's' : '') : '', ind.aguardando ? ind.aguardando + ' aguardando' : '', ind.comAtraso ? ind.comAtraso + ' corrigida' + (ind.comAtraso > 1 ? 's' : '') : ''].filter(Boolean).join(' · ') : 'nenhuma manutenção no mês';
+    const det = ind.tot ? [ind.feitas + ' de ' + ind.tot + ' concluída' + (ind.tot > 1 ? 's' : ''), ind.abertas ? ind.abertas + ' aberta' + (ind.abertas > 1 ? 's' : '') + (ind.atrasadas ? ' (' + ind.atrasadas + ' atrasada' + (ind.atrasadas > 1 ? 's' : '') + ')' : '') : '', ind.aguardando ? ind.aguardando + ' aguardando' : ''].filter(Boolean).join(' · ') : 'nenhuma manutenção no mês';
     return `<div class="mn-ind"><div class="between"><b class="mn-lj">${esc(l)}</b><b class="mn-pct" style="color:${pctColor(ind.pct)}">${ind.pct}%</b></div>
       <div class="mt8">${bar(ind.pct, pctColor(ind.pct), 5)}</div><div class="tiny mt8">${esc(det)}</div></div>`;
   };
-  const indCard = `<section class="card"><div class="between mb8"><span class="small">Em dia ${mk === cur ? 'neste mês' : 'em ' + monthName(mk).toLowerCase()} · por loja</span></div>
+  const fech = (s.fechMaint || {})[mk];
+  const botaoFech = mk > cur ? '' : fech ? `<button class="pill" data-a="encerrar" title="Rever o encerramento">✓ Encerrado em ${br(fech.dia)}</button>` : `<button class="pill" data-a="encerrar">Encerrar o mês</button>`;
+  const indCard = `<section class="card"><div class="between mb8"><span class="small">Concluído ${mk === cur ? 'neste mês' : 'em ' + monthName(mk).toLowerCase()} · por loja</span>${botaoFech}</div>
     <div class="mn-inds">${lojasInd.map(indLoja).join('')}</div>
-    <div class="tiny mt8">Cada loja começa o mês em 100%: cai quando uma manutenção passa do prazo e volta a subir quando você a conclui. Só fica em 100% sem nenhuma pendência: o que está ⏸ aguardando também conta até ser resolvido.</div></section>`;
+    <div class="tiny mt8">Só fica em 100% quando tudo do mês for concluído. O que ficou aberto, ⏸ aguardando ou foi jogado para outra janela continua pendente até ser feito.</div></section>`;
 
   let body;
   if (mk === cur) {
     const lista = s.maint.filter((m) => naLoja(m));
     const por = {
       // abertas + as que ficaram aguardando em meses anteriores e cujo novo prazo já chegou neste mês
-      open: lista.filter((m) => (m.state === 'open' && mesDe(m) <= cur) || (transferida(m) && mesNovo(m) <= cur)).sort((a, b) => effDue(a).localeCompare(effDue(b))),
+      open: lista.filter((m) => (m.state === 'open' && (mesDe(m) <= cur || passou(m, cur))) || (transferida(m) && mesNovo(m) <= cur)).sort((a, b) => effDue(a).localeCompare(effDue(b))),
       wait: lista.filter((m) => m.state === 'wait').sort((a, b) => effDue(a).localeCompare(effDue(b))),
       done: lista.filter((m) => m.state === 'done' && monthKey(m.doneAt) === cur).sort((a, b) => b.doneAt.localeCompare(a.doneAt))
     };
@@ -131,6 +132,7 @@ export function render() {
       prev: () => { ui.month = addMonths(ui.month, -1); refresh(); },
       next: () => { if (ui.month < addMonths(monthKey(today()), 12)) { ui.month = addMonths(ui.month, 1); refresh(); } },
       tab: (d) => { ui.tab = d.v; refresh(); },
+      encerrar: () => encerrarMes(mk),
       new: (d) => openMaint(null, d.l || (ui.loja !== 'Todos' ? ui.loja : LOJAS[0]), ui.month > monthKey(today()) ? ui.month : monthKey(today())),
       open: (d) => openMaint(d.id),
       naoDeu: (d) => naoDeu(d.id),
@@ -166,21 +168,21 @@ function retomar(id) {
 function naoDeu(id) {
   const m = get().maint.find((x) => x.id === id);
   if (!m) return;
-  const st = { motivo: m.reason && !MOTIVOS_MANUT.includes(m.reason) ? 'outro' : m.reason || '', outro: m.reason && !MOTIVOS_MANUT.includes(m.reason) ? m.reason : '', prazo: m.state === 'wait' && m.newDue ? m.newDue : addDays(today(), 7) };
+  const st = { motivo: m.reason && !MOTIVOS_MANUT.includes(m.reason) ? 'outro' : m.reason || '', outro: m.reason && !MOTIVOS_MANUT.includes(m.reason) ? m.reason : '', prazo: m.state === 'wait' && m.newDue ? m.newDue : janelas(today())[0][2] };
   openSheet(() => ({
     html: `<div class="sheet-t">Não deu para realizar</div>
-      <div class="small mb8"><b>${esc(m.title)}</b> · ${esc(m.loja)} · prazo ${br(m.due)}. Fica em ⏸ Aguardando, com o motivo e o novo prazo à vista, e não pesa no indicador do mês.</div>
+      <div class="small mb8"><b>${esc(m.title)}</b> · ${esc(m.loja)} · prazo ${br(m.due)}. Fica em ⏸ Aguardando, com o motivo e o novo prazo à vista. Continua pendente no mês até ser concluída.</div>
       <div class="field"><span class="lbl">Motivo</span>${chips(MOTIVOS_MANUT.map((x) => ({ v: x, label: x, on: st.motivo === x })).concat([{ v: 'outro', label: 'Outro…', on: st.motivo === 'outro' }]), 'mot')}</div>
       ${st.motivo === 'outro' ? `<div class="field"><input id="mn-outro" data-in="outro" value="${esc(st.outro)}" placeholder="Escreva o motivo" maxlength="80"></div>` : ''}
-      <div class="field"><label for="mn-prazo">Novo prazo</label>
+      <div class="field"><label for="mn-prazo">Jogar para outra janela (novo prazo)</label>
         <div class="row" style="gap:6px;flex-wrap:wrap"><input id="mn-prazo" type="date" data-ch="prazo" value="${esc(st.prazo)}" min="${today()}" style="width:170px">
-        ${chips([[3, '+3 dias'], [7, '+1 semana'], [15, '+15 dias'], [30, '+30 dias']].map(([n, l]) => ({ v: String(n), label: l, on: st.prazo === addDays(today(), n) })), 'mais')}</div></div>
+        ${chips(janelas(today()).map(([, l, dt]) => ({ v: dt, label: l, on: st.prazo === dt })), 'mais')}</div></div>
       <div class="actions"><button class="btn" data-a="fechar">Cancelar</button><button class="btn primary" data-a="ok">⏸ Colocar em Aguardando</button></div>`,
     on: {
       mot: (x) => { st.motivo = x.v; renderSheet(); if (x.v === 'outro') setTimeout(() => document.getElementById('mn-outro')?.focus(), 20); },
       outro: (v) => { st.outro = v; },
       prazo: (v) => { st.prazo = v; }, // sem redesenhar: o calendário não fecha nem pula
-      mais: (x) => { st.prazo = addDays(today(), Number(x.v)); renderSheet(); },
+      mais: (x) => { st.prazo = x.v; renderSheet(); },
       fechar: () => closeSheet(),
       ok: () => {
         const motivo = st.motivo === 'outro' ? st.outro.trim() : st.motivo;
@@ -244,4 +246,66 @@ function openMaint(id, lojaNova, mesNovo) {
   });
   function salvar() { if (ex && d.title.trim() && !(d.comData && !d.data)) update((s2) => { const due = prazoFinal(); Object.assign(s2.maint.find((x) => x.id === id), { title: d.title.trim(), loja: d.loja, due, mes: monthKey(due), dataFixa: !!(d.comData && d.data) }); }); }
   setTimeout(() => { if (!ex) document.getElementById('mt-t')?.focus(); }, 60);
+}
+
+// ---------- Encerrar o mês (mesmo sistema do encerrar o dia e da semana) ----------
+// Para cada pendência: foi feita, vai para a janela do próximo mês, outra data ou não fazer mais.
+// O que vai para outra janela continua pendente no mês de origem até ser concluído.
+function encerrarMes(mk) {
+  const s = get();
+  const t = today();
+  const cur = monthKey(t);
+  const prox = addMonths(mk, 1) < cur ? cur : addMonths(mk, 1);
+  const pend = s.maint.filter((m) => m.state !== 'done' && (mesDe(m) <= mk || passou(m, mk))).sort((a, b) => a.loja.localeCompare(b.loja) || effDue(a).localeCompare(effDue(b)));
+  const ind = monthIndicator(mk);
+  const esc0 = {}; for (const m of pend) esc0[m.id] = { op: 'proxmes', data: fimDoMes(prox) };
+  const OPS = [['proxmes', 'Janela de ' + monthName(prox).toLowerCase()], ['data', 'Outra data'], ['feita', 'Foi feita'], ['remover', 'Não fazer mais']];
+  const fech = (s.fechMaint || {})[mk];
+  openSheet(() => ({
+    html: `<div class="sheet-t">Encerrar ${monthName(mk).toLowerCase()} · Manutenção</div>
+      <div class="dia-pct"><b style="color:${pctColor(ind.pct)}">${ind.pct}%</b><div><div>Concluído no mês</div><div class="small">${ind.feitas} de ${ind.tot} · ${pend.length ? pend.length + ' pendente' + (pend.length > 1 ? 's' : '') : 'nada pendente'}</div></div></div>
+      ${bar(ind.pct, pctColor(ind.pct), 6)}
+      ${fech ? `<div class="tiny mt8">Já encerrado em ${br(fech.dia)}. Pode encerrar de novo para remanejar o que ainda ficou.</div>` : ''}
+      ${pend.length ? `<div class="lbl mt12">O que ficou pendente: o que fazer com cada uma?</div>
+        <div class="row mb8" style="flex-wrap:wrap;gap:6px"><button class="pill" data-a="todas" data-v="proxmes">Tudo para ${monthName(prox).toLowerCase()}</button></div>
+        ${pend.map((m) => { const e = esc0[m.id]; return `<div class="fim-it"><div class="fim-t">${esc(m.title)}<span class="tl-m">${esc(m.loja)} · ${m.state === 'wait' ? '⏸ ' + esc(m.reason) : effDue(m) < t ? 'atrasada desde ' + br(effDue(m)) : 'prazo ' + br(effDue(m))}</span></div>
+          <div class="chips">${OPS.map(([v, l]) => `<button class="chip ${e.op === v ? 'on' : ''} ${v === 'remover' ? 'danger' : ''}" data-a="op" data-id="${m.id}" data-v="${v}" aria-pressed="${e.op === v}">${l}</button>`).join('')}</div>
+          ${e.op === 'data' ? `<input type="date" class="mt8" data-ch="data" data-id="${m.id}" value="${e.data}" min="${t}" aria-label="Novo prazo de ${esc(m.title)}">` : ''}</div>`; }).join('')}
+        <div class="tiny">O que for para outra janela continua pendente em ${monthName(mk).toLowerCase()} até ser concluído.</div>` : '<div class="empty">Tudo concluído neste mês. Ótimo trabalho!</div>'}
+      <div class="actions"><button class="btn" data-a="fechar">Decidir depois</button><button class="btn primary" data-a="ok">Encerrar o mês</button></div>`,
+    on: {
+      op: (d) => { esc0[d.id].op = d.v; renderSheet(); },
+      data: (v, d) => { esc0[d.id].data = v; },
+      todas: (d) => { for (const k of Object.keys(esc0)) esc0[k].op = d.v; renderSheet(); },
+      fechar: () => closeSheet(),
+      ok: () => {
+        const itens = [];
+        const conta = { proxmes: 0, data: 0, feita: 0, remover: 0 };
+        update((st) => {
+          for (const m of pend) {
+            const e = esc0[m.id]; const x = st.maint.find((y) => y.id === m.id); if (!x) continue;
+            conta[e.op]++;
+            const due = e.op === 'data' && e.data && e.data >= t ? e.data : fimDoMes(prox);
+            itens.push({ t: x.title, loja: x.loja, op: e.op, data: e.op === 'proxmes' || e.op === 'data' ? due : '' });
+            if (e.op === 'feita') {
+              x.state = 'done'; x.doneAt = t; (x.hist = x.hist || []).push({ at: t, what: 'Concluída (no encerramento do mês)' });
+              const lv = aiPriority(x.title, x.due);
+              addLog(st, { id: 'maint:' + x.id, title: 'Manutenção · ' + x.title, cat: 'manut', pts: aiPoints(x.title, lv), src: 'todo', due: x.newDue || x.due, level: lv });
+            } else if (e.op === 'remover') {
+              st.maint = st.maint.filter((y) => y.id !== m.id); removeLog(st, 'maint:' + m.id);
+            } else {
+              x.movidas = [...new Set([...(x.movidas || []), mesDe(x), mk])];
+              x.state = 'open'; x.reason = ''; x.newDue = '';
+              x.due = due; x.mes = monthKey(due); x.dataFixa = e.op === 'data';
+              (x.hist = x.hist || []).push({ at: t, what: 'Encerramento de ' + monthName(mk).toLowerCase() + ' · foi para ' + (e.op === 'data' ? br(due) : monthName(monthKey(due)).toLowerCase()) });
+            }
+          }
+          st.fechMaint = st.fechMaint || {};
+          st.fechMaint[mk] = { dia: t, at: Date.now(), pct: ind.pct, tot: ind.tot, feitas: ind.feitas, ...conta, itens };
+        });
+        closeSheet();
+        toast(monthName(mk) + ' encerrado · ' + ind.pct + '% concluído');
+      }
+    }
+  }));
 }

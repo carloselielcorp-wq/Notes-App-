@@ -1,6 +1,7 @@
 // Pequeno "framework" do app: telas, folhas (bottom sheets), avisos e ícones.
 import { esc } from './util.js';
 import { PRIO } from './ai.js';
+import { opcaoAviso } from './avisos.js';
 
 let screenH = {}, sheetH = {}, drawerH = {}, chromeH = {};
 let sheetFn = null;
@@ -122,12 +123,19 @@ export function abrirMenu(x, y, itens) {
   ctxEl.querySelector('button')?.focus({ preventScroll: true });
   return true;
 }
+// Itens do menu de uma linha: os da tela + "Me avisar amanhã" (vale para qualquer pendência)
+function menuDe(alvo) {
+  const fn = screenH.menu;
+  let itens = fn ? fn(alvo) : null;
+  const av = opcaoAviso(alvo);
+  if (av) itens = [...(itens || []), ...(itens && itens.length ? ['-'] : []), av];
+  return itens;
+}
 document.addEventListener('contextmenu', (e) => {
   if (e.target.closest('input, textarea, select, [contenteditable="true"]')) return;
   if (String(window.getSelection ? window.getSelection() : '').trim()) return; // há texto selecionado: menu normal (copiar)
   if (e.target.closest('#sheet, #rail, #topbar, #drawer, #balao') || !e.target.closest('#main')) return;
-  const fn = screenH.menu;
-  const itens = fn ? fn(e.target) : null;
+  const itens = menuDe(e.target);
   if (itens && itens.length) { e.preventDefault(); abrirMenu(e.clientX, e.clientY, itens); }
 });
 document.addEventListener('mousedown', (e) => { if (ctxEl && !ctxEl.contains(e.target)) fecharMenu(); }, true);
@@ -301,3 +309,23 @@ export function aoDeslizar(seletor, fn) {
     if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.4 && Date.now() - t0 < 700) fn(dx < 0 ? 1 : -1, el);
   }, { passive: true });
 }
+// Celular: segurar o dedo numa linha abre o mesmo menu do botão direito (as Notas têm o seu próprio)
+(() => {
+  let tm = null, x0 = 0, y0 = 0, engolir = false;
+  const cancelar = () => { clearTimeout(tm); tm = null; };
+  document.addEventListener('touchstart', (e) => {
+    cancelar();
+    if (e.touches.length > 1) return;
+    const alvo = e.target;
+    if (!alvo.closest || !alvo.closest('#main') || alvo.closest('input, textarea, select, [contenteditable="true"], .nn, #sheet')) return;
+    if (!alvo.closest('.tl:not(.tl-add), .item, .fim-it')) return;
+    x0 = e.touches[0].clientX; y0 = e.touches[0].clientY;
+    tm = setTimeout(() => {
+      tm = null;
+      const itens = menuDe(alvo);
+      if (itens && itens.length) { engolir = true; abrirMenu(x0, y0, itens); if (navigator.vibrate) navigator.vibrate(10); }
+    }, 550);
+  }, { passive: true });
+  document.addEventListener('touchmove', (e) => { if (tm && Math.hypot(e.touches[0].clientX - x0, e.touches[0].clientY - y0) > 10) cancelar(); }, { passive: true });
+  document.addEventListener('touchend', (e) => { cancelar(); if (engolir) { engolir = false; e.preventDefault(); } }, { passive: false });
+})();

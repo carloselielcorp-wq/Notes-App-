@@ -3,6 +3,8 @@ import { initPasta, aoMudarPasta, statusPasta } from './pasta.js';
 import { prepararComputador, iniciarComputador, aoMudarComputador, statusComputador, foiAtualizado } from './computador.js';
 import { setRefresh, setScreen, setDrawer, setChrome, openDrawer, closeDrawer, installEvents, renderSheet, openSheet, closeSheet, icon, toast } from './ui.js';
 import { initBusca, abrirBusca } from './busca.js';
+import { initJanela } from './janela.js';
+import { avisoFeito, avisoAmanha } from './avisos.js';
 import { iniciarNuvem, aoMudarNuvem, nuvemAtiva, statusNuvem } from './nuvem.js';
 import { fbPending, peoplePending, dayAlerts, yesterdaySummary, maintLate, extPendentes, docsPendentes } from './logic.js';
 import { today, longDate, esc } from './util.js';
@@ -236,13 +238,16 @@ function renderTopRight() {
     <button class="tb-btn" data-a="alerts" title="Avisos" aria-label="Avisos">${icon('bell', 18)}${al ? `<span class="badge">${al}</span>` : ''}</button>`;
 }
 
+// Uma linha de aviso; os que você marcou têm "Feito" e "Amanhã de novo" e levam para onde foram marcados
+const linhaAlerta = (a) => `<div class="item ${a.aviso ? 'av-marcado' : ''}"><span class="dot" style="background:${PRIO[a.level].color}"></span><div class="main" ${a.aviso && a.rota ? `data-a="avIr" data-r="${esc(a.rota)}" style="cursor:pointer"` : ''}><div class="ttl">${esc(a.title)}</div><div class="meta">${esc(a.sub)}</div></div>${a.aviso ? `<button class="pill" data-a="avAmanha" data-id="${a.aviso}" title="Mostrar de novo amanhã">Amanhã</button><button class="pill" data-a="avFeito" data-id="${a.aviso}">${icon('check', 13)} Feito</button>` : ''}</div>`;
+const acoesAlerta = { avFeito: (d) => { avisoFeito(d.id); renderSheet(); }, avAmanha: (d) => { avisoAmanha(d.id); renderSheet(); toast('Volta amanhã'); }, avIr: (d) => { closeSheet(); location.hash = d.r; } };
 function showAlerts() {
   openSheet(() => {
     const list = dayAlerts();
     return {
-      html: `<div class="sheet-t">Avisos</div>${list.length ? list.map((a) => `<div class="item"><span class="dot" style="background:${PRIO[a.level].color}"></span><div class="main"><div class="ttl">${esc(a.title)}</div><div class="meta">${esc(a.sub)}</div></div></div>`).join('') : '<div class="empty">Nenhum aviso agora.</div>'}
+      html: `<div class="sheet-t">Avisos</div>${list.length ? list.map(linhaAlerta).join('') : '<div class="empty">Nenhum aviso agora.</div>'}
         <div class="actions"><button class="btn" data-a="close">Fechar</button></div>`,
-      on: { close: () => closeSheet() }
+      on: { close: () => closeSheet(), ...acoesAlerta }
     };
   });
 }
@@ -262,9 +267,9 @@ function avisos() {
   openSheet(() => ({
     html: `<div class="sheet-t">Avisos do dia</div>
       <div class="small mb8">${longDate(today())}${y.tot ? ` · ontem você fez ${y.done} de ${y.tot} diárias` : ''}</div>
-      ${list.length ? list.map((a) => `<div class="item"><span class="dot" style="background:${PRIO[a.level].color}"></span><div class="main"><div class="ttl">${esc(a.title)}</div><div class="meta">${esc(a.sub)}</div></div></div>`).join('') : '<div class="empty">Nada importante vencendo. Bom dia!</div>'}
+      ${dayAlerts().length ? dayAlerts().map(linhaAlerta).join('') : '<div class="empty">Nada importante vencendo. Bom dia!</div>'}
       <div class="actions"><button class="btn primary" data-a="ok">Entendi</button></div>`,
-    on: { ok: () => closeSheet() }
+    on: { ok: () => closeSheet(), ...acoesAlerta }
   }));
 }
 
@@ -273,6 +278,7 @@ async function boot() {
   load();
   compras.gerarRecorrentes(); // compras recorrentes que venceram entram em A comprar
   installEvents();
+  initJanela();
   setChrome({ openMenu: () => { renderDrawer(); openDrawer(); }, alerts: showAlerts, tema: trocarTema, buscar: () => abrirBusca() });
   initBusca();
 

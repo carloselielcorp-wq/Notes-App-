@@ -126,13 +126,13 @@ export const pendentesHoje = () => { const i = itensDoDia(today()); return i.tot
 
 // ---------- Sugestões para o dia seguinte ----------
 // Cada sugestão tem uma prioridade (urgente, alta, média, baixa); a lista vem ordenada por ela.
-function sugestoes(T) {
+function sugestoes(T, alvo = T) { // T: base das contas (amanhã); alvo: o dia que recebe ao incluir (o dia aberto)
   const s = get();
   const out = [];
   const jaTem = (title) => s.todos.some((x) => !x.done && norm(x.title) === norm(title)) || out.some((o) => norm(o.t) === norm(title));
   const jaListada = (id) => out.some((o) => o.id === id);
-  const mover = (x, m, lv) => { if (!jaListada(x.id)) out.push({ id: x.id, t: x.title, m, lv: lv || todoLevel(x), run: (st) => { const y = st.todos.find((z) => z.id === x.id); if (y) { y.date = T; y.semana = ''; } } }); };
-  const criar = (title, m, lv) => { if (!jaTem(title)) out.push({ t: title, m, lv, run: (st) => novaTarefa(st, title, T, lv) }); };
+  const mover = (x, m, lv) => { if (!jaListada(x.id)) out.push({ id: x.id, t: x.title, m, lv: lv || todoLevel(x), run: (st) => { const y = st.todos.find((z) => z.id === x.id); if (y) { y.date = alvo; y.semana = ''; } } }); };
+  const criar = (title, m, lv) => { if (!jaTem(title)) out.push({ t: title, m, lv, run: (st) => novaTarefa(st, title, alvo, lv) }); };
   const porPrazo = (due) => (due < T ? 'urgente' : due <= addDays(T, 1) ? 'alta' : 'media');
 
   for (const x of s.todos.filter((y) => !y.done && y.date && y.date < today()).sort(sortTodos)) mover(x, 'To Do · atrasada desde ' + br(x.date), 'urgente');
@@ -144,7 +144,7 @@ function sugestoes(T) {
   const fb = fbPending(), dm = Number(T.slice(8));
   if (fb) criar('Fazer os feedbacks pendentes (' + fb + ')', 'Feedbacks · um por pessoa no mês', dm >= 25 ? 'alta' : dm >= 15 ? 'media' : 'baixa');
   // Perguntas que te fizeram (Atas › Perguntas): hoje ou amanhã, conforme prazo e prioridade
-  for (const x of perguntasParaSugerir(T)) if (!jaTem(x.titulo)) out.push({ t: x.titulo, m: x.meta, lv: x.lv, run: (st) => { const q = (st.perguntas || []).find((y) => y.id === x.q.id); if (q) colocarPerguntaNoDia(st, q, T); } });
+  for (const x of perguntasParaSugerir(T)) if (!jaTem(x.titulo)) out.push({ t: x.titulo, m: x.meta, lv: x.lv, run: (st) => { const q = (st.perguntas || []).find((y) => y.id === x.q.id); if (q) colocarPerguntaNoDia(st, q, alvo); } });
   // Manutenção — atrasadas, no prazo da semana e as que aguardam retorno
   for (const m of s.maint.filter((y) => y.state === 'open' && y.due <= addDays(T, 7))) criar('Manutenção · ' + m.title, 'Manutenção · ' + (maintStatus(m) === 'late' ? 'atrasada desde ' : 'prazo ') + br(m.due) + ' · ' + m.loja, maintStatus(m) === 'late' ? 'urgente' : m.due <= addDays(T, 2) ? 'alta' : 'media');
   for (const m of s.maint.filter((y) => y.state === 'wait' && y.newDue && y.newDue <= addDays(T, 2))) criar('Cobrar retorno · ' + m.title, 'Manutenção · aguardando ' + (m.reason || '') + ' · previsão ' + br(m.newDue), m.newDue < T ? 'alta' : 'media');
@@ -156,7 +156,8 @@ function sugestoes(T) {
   for (const l of LOJAS) { const xs = (s.compras || []).filter((c) => c.loja === l && c.status === 'comprar' && (c.urg || (c.para && c.para <= T))); if (xs.length) criar('Fazer o pedido de compras · ' + l, 'Compras · ' + xs.length + ' ite' + (xs.length > 1 ? 'ns' : 'm') + (xs.some((c) => c.urg) ? ' urgente' + (xs.length > 1 ? 's' : '') : ' para até ' + br(T)), xs.some((c) => c.urg) ? 'alta' : 'media'); }
   // Compras em Aguardando com a previsão de retomada vencendo: cobrar
   for (const c of (s.compras || []).filter((y) => y.status === 'aguardando' && y.previsao && y.previsao <= T)) criar('Cobrar: ' + c.item + ' (' + c.motivo.toLowerCase() + ')', 'Compras · ' + c.loja + ' · previsão ' + br(c.previsao), c.previsao < T ? 'alta' : 'media');
-  for (const x of s.todos.filter((y) => !y.done && !y.date && !y.semana).sort(sortTodos).slice(0, 3)) mover(x, 'To Do · sem data');
+  const parada = (x) => { const n = x.createdAt ? diffDays(today(), x.createdAt) : 0; return n >= 3 ? ' · parada há ' + n + ' dias' : ''; };
+  for (const x of s.todos.filter((y) => !y.done && !y.date && !y.semana).sort(sortTodos).slice(0, 8)) mover(x, 'To Do · sem prazo' + parada(x));
   // ordem: prioridade (urgente primeiro); dentro da mesma prioridade, a ordem acima
   return out.map((o, i) => ({ ...o, i })).sort((a, b) => PRIO[a.lv].rank - PRIO[b.lv].rank || a.i - b.i).slice(0, 14);
 }
@@ -235,7 +236,7 @@ export function render() {
         <i style="background:${(TYPES[e.type] || ['', 'var(--accent)'])[1]}"></i>
         <span class="grow"><b>${esc(e.title)}</b>${e.loja || e.notes ? `<small>${esc([e.loja, (e.notes || '').split('\n')[0]].filter(Boolean).join(' · '))}</small>` : ''}</span>
         ${e === proximo && D === t ? '<span class="dc-tag">próximo</span>' : ''}</button>`).join('')}</div></section>` : '';
-  ui.sug = D >= t ? sugestoes(T) : [];
+  ui.sug = D >= t ? sugestoes(T, D) : [];
 
   const recRow = (o) => `<div class="tl ${o.done ? 'done' : ''}">
       <button class="tl-ck" data-a="rec" data-k="${o.key}" style="--c:${PRIO[recLevel(o.r, o.due)].color}" aria-pressed="${o.done}" aria-label="${o.done ? 'Desmarcar' : 'Concluir'}">${o.done ? icon('check', 12, 'stroke-width="3"') : ''}</button>
@@ -283,8 +284,8 @@ export function render() {
     : `<section class="card dia-fim"><div class="card-h"><span class="t">${icon('flag', 16)} Fim do dia</span>${it.pct !== null ? `<b style="color:${pctColor(it.pct)}">${it.pct}%</b>` : ''}</div>
         <button class="btn primary mt12 block" data-a="encerrar">Encerrar o dia</button></section>`;
 
-  const sugCard = D < t ? '' : `<section class="card"><div class="card-h"><span class="t">${icon('spark', 16)} Sugestões para ${D === t ? 'amanhã' : br(T)}</span>${ui.sug.length > 1 ? '<button class="pill" data-a="incluirTodas">Incluir todas</button>' : ''}</div>
-      <div class="tlist">${ui.sug.slice(0, ui.sugTodas ? 99 : 4).map((x, i) => `<div class="tl"><span class="dot" style="background:${PRIO[x.lv].color};margin:0 4px" role="img" aria-label="Prioridade ${PRIO[x.lv].name}"></span><span class="tl-t">${esc(x.t)}<span class="tl-m">${esc(x.m)}</span></span><button class="pill" data-a="incluir" data-i="${i}">+ Incluir</button></div>`).join('') || '<div class="empty">Nenhuma sugestão agora. Tudo em ordem!</div>'}</div>${ui.sug.length > 4 ? `<button class="lnk small mt8" data-a="verSug">${ui.sugTodas ? 'Mostrar menos' : 'Ver todas (' + ui.sug.length + ')'}</button>` : ''}</section>`;
+  const sugCard = D < t ? '' : `<section class="card"><div class="card-h"><span class="t">${icon('spark', 16)} Sugestões</span>${ui.sug.length > 1 ? `<button class="pill" data-a="incluirTodas">${D === t ? 'Todas para hoje' : 'Incluir todas'}</button>` : ''}</div>
+      <div class="tlist">${ui.sug.slice(0, ui.sugTodas ? 99 : 4).map((x, i) => `<div class="tl"><span class="dot" style="background:${PRIO[x.lv].color};margin:0 4px" role="img" aria-label="Prioridade ${PRIO[x.lv].name}"></span><span class="tl-t">${esc(x.t)}<span class="tl-m">${esc(x.m)}</span></span><button class="pill" data-a="incluir" data-i="${i}" title="Incluir em ${D === t ? 'hoje' : br(D)}">+ ${D === t ? 'Hoje' : 'Incluir'}</button></div>`).join('') || '<div class="empty">Nenhuma sugestão agora. Tudo em ordem!</div>'}</div>${ui.sug.length > 4 ? `<button class="lnk small mt8" data-a="verSug">${ui.sugTodas ? 'Mostrar menos' : 'Ver todas (' + ui.sug.length + ')'}</button>` : ''}</section>`;
 
   // ---------- Atividades: Diárias (do dia), Semanais (da semana) e Mensais (do mês) ----------
   const at = atividades(D);
@@ -365,8 +366,8 @@ export function render() {
       toggle: (d) => toggleTodo(d.id),
       edit: (d) => openTask(d.id),
       paraDia: (d) => { update((st) => { const x = st.todos.find((y) => y.id === d.id); if (x) { x.date = d.d; x.semana = ''; } }); toast('Colocada em ' + (rotulo(d.d) || br(d.d)).toLowerCase()); },
-      incluir: (d) => { const x = ui.sug[Number(d.i)]; if (!x) return; update((st) => x.run(st)); toast('Incluída em ' + (rotulo(T) || br(T)).toLowerCase()); },
-      incluirTodas: () => { const l = ui.sug.slice(); update((st) => l.forEach((x) => x.run(st))); toast(l.length + ' incluídas em ' + (rotulo(T) || br(T)).toLowerCase()); },
+      incluir: (d) => { const x = ui.sug[Number(d.i)]; if (!x) return; update((st) => x.run(st)); toast('Incluída em ' + (rotulo(D) || br(D)).toLowerCase()); },
+      incluirTodas: () => { const l = ui.sug.slice(); update((st) => l.forEach((x) => x.run(st))); toast(l.length + ' incluídas em ' + (rotulo(D) || br(D)).toLowerCase()); },
       novaDiaria: (v) => criarDiaria(v, ui.rec, D),
       verFeitas: () => { ui.feitas = !ui.feitas; refresh(); },
       verSug: () => { ui.sugTodas = !ui.sugTodas; refresh(); },
@@ -377,7 +378,7 @@ export function render() {
         const rk = alvo.closest('.tl')?.querySelector('[data-a=rec][data-k]');
         if (rk) { const p = periodo(D); const o = occurrences(p.ws < p.ms ? p.ws : p.ms, p.we > p.me ? p.we : p.me).find((x) => x.key === rk.dataset.k); if (!o) return null; return [{ label: o.done ? 'Desmarcar (volta para a lista)' : 'Concluir', icone: 'check', fn: () => toggleRec(o.r, o.due) }, '-', { label: 'Configurar atividades recorrentes', icone: 'gear', fn: () => { location.hash = '#/tarefas'; } }]; }
         const sg = alvo.closest('.tl')?.querySelector('[data-a=incluir]');
-        if (sg) { const x = ui.sug[Number(sg.dataset.i)]; if (!x) return null; return [{ label: 'Incluir em ' + (rotulo(T) || br(T)).toLowerCase(), icone: 'plus', fn: () => { update((st) => x.run(st)); toast('Incluída em ' + (rotulo(T) || br(T)).toLowerCase()); } }]; }
+        if (sg) { const x = ui.sug[Number(sg.dataset.i)]; if (!x) return null; return [{ label: 'Incluir em ' + (rotulo(D) || br(D)).toLowerCase(), icone: 'plus', fn: () => { update((st) => x.run(st)); toast('Incluída em ' + (rotulo(D) || br(D)).toLowerCase()); } }]; }
         return null;
       },
       encerrar: () => encerrarDia(D),

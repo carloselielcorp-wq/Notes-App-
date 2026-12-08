@@ -1450,3 +1450,55 @@ body:has(#main > .nn) #marca { display: none; }
 .card-h .t { font-size: 14px; font-weight: 600; }
 .card { padding: 14px 16px; }
 @media (max-width: 899px) { .tl { min-height: 36px; } .tl-t { font-size: 14px; } }
+
+/* Programa do computador: janela sem a barra do Windows, botões no estilo do macOS (vermelho, amarelo, verde) */
+#mac-luzes, .jb { display: none; }
+body.janela-propria #mac-luzes { display: flex; position: fixed; top: 0; left: 0; z-index: 70; height: 36px; width: var(--rail-w, 240px); align-items: center; gap: 8px; padding-left: 14px; }
+#mac-luzes button { width: 12px; height: 12px; min-height: 0; border-radius: 50%; padding: 0; border: 0; display: inline-flex; align-items: center; justify-content: center; box-shadow: inset 0 0 0 .5px rgba(0, 0, 0, .2); cursor: default; }
+#mac-luzes .ml-f { background: #FF5F57; }
+#mac-luzes .ml-m { background: #FEBC2E; }
+#mac-luzes .ml-x { background: #28C840; }
+#mac-luzes svg { width: 8px; height: 8px; fill: none; stroke: rgba(0, 0, 0, .6); stroke-width: 1.3; stroke-linecap: round; opacity: 0; transition: opacity .1s; }
+#mac-luzes .ml-x svg path { fill: rgba(0, 0, 0, .6); stroke: none; }
+#mac-luzes:hover svg { opacity: 1; }
+#mac-luzes button:active { filter: brightness(.85); }
+body.j-sem-foco #mac-luzes:not(:hover) button { background: color-mix(in srgb, var(--text) 22%, transparent); box-shadow: none; }
+body.janela-propria .jb { display: block; position: fixed; z-index: 80; }
+body.janela-propria.j-max .jb { display: none; }
+.jb-l { left: 0; top: 8px; bottom: 8px; width: 4px; cursor: ew-resize; }
+.jb-r { right: 0; top: 8px; bottom: 8px; width: 4px; cursor: ew-resize; }
+.jb-t { top: 0; left: 8px; right: 8px; height: 4px; cursor: ns-resize; }
+.jb-b { bottom: 0; left: 8px; right: 8px; height: 4px; cursor: ns-resize; }
+.jb-tl { top: 0; left: 0; width: 8px; height: 8px; cursor: nwse-resize; }
+.jb-br { bottom: 0; right: 0; width: 8px; height: 8px; cursor: nwse-resize; }
+.jb-tr { top: 0; right: 0; width: 8px; height: 8px; cursor: nesw-resize; }
+.jb-bl { bottom: 0; left: 0; width: 8px; height: 8px; cursor: nesw-resize; }
+@media (min-width: 900px) { body.janela-propria #rail { padding-top: 30px; } }
+@media (max-width: 899px) {
+  body.janela-propria #mac-luzes { width: auto; height: 52px; padding-right: 6px; }
+  body.janela-propria #topbar { padding-left: 80px; }
+}
+
+/* Avisos marcados ("Me avisar amanhã") */
+.item.av-marcado { align-items: center; gap: 8px; }
+.item.av-marcado .pill { flex-shrink: 0; }
+@media (hover: none) { #main .tl, #main .item, #main .fim-it { -webkit-touch-callout: none; } }
+
+/* Botões de fechar: só uma bolinha vermelha (como no macOS), sem ×, com brilho suave; igual no computador e no celular */
+.sheet-x, [data-visor="fechar"], [data-rel="fechar"] { width: 28px; height: 28px; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: transparent !important; box-shadow: none; display: inline-flex; align-items: center; justify-content: center; }
+.sheet-x svg, [data-visor="fechar"] svg, [data-rel="fechar"] svg { display: none; }
+.sheet-x::before, [data-visor="fechar"]::before, [data-rel="fechar"]::before {
+  content: ""; width: 13px; height: 13px; border-radius: 50%;
+  background: radial-gradient(circle at 50% 30%, #FF8F86 0%, #FF5F57 55%, #E9483F 100%);
+  box-shadow: inset 0 0 0 .5px rgba(0, 0, 0, .18), 0 1px 2px rgba(0, 0, 0, .18);
+  transition: transform .15s ease, box-shadow .15s ease;
+}
+.sheet-x:hover::before, [data-visor="fechar"]:hover::before, [data-rel="fechar"]:hover::before { transform: scale(1.12); box-shadow: inset 0 0 0 .5px rgba(0, 0, 0, .18), 0 0 0 4px rgba(255, 95, 87, .18); }
+.sheet-x:active::before, [data-visor="fechar"]:active::before, [data-rel="fechar"]:active::before { transform: scale(.9); filter: brightness(.9); }
+.sheet-x:focus-visible, [data-visor="fechar"]:focus-visible, [data-rel="fechar"]:focus-visible { outline: none; }
+.sheet-x:focus-visible::before { box-shadow: 0 0 0 3px rgba(255, 95, 87, .35); }
+.sheet-x:hover { background: transparent !important; }
+@media (max-width: 899px) {
+  .sheet-x, [data-visor="fechar"], [data-rel="fechar"] { width: 36px; height: 36px; }
+  .sheet-x::before, [data-visor="fechar"]::before, [data-rel="fechar"]::before { width: 16px; height: 16px; }
+}
