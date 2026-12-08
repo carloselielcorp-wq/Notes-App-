@@ -34,13 +34,9 @@ export function render() {
   const alerts = dayAlerts();
 
   // KPIs
-  const cmv = latestInd('CMV'), nps = latestInd('NPS');
   const fbp = fbPending();
   const late = s.maint.filter((m) => maintStatus(m) === 'late').length;
   const kpi = (label, val, meta, color, href) => `<a class="kpi" href="${href}"><div class="l">${label}</div><div class="v" style="color:${color}">${val}</div><div class="m">${meta}</div></a>`;
-  const indK = (x, unit) => x && x.val !== null ? [fmtNum(x.val) + unit, 'meta ' + (x.ind.up ? '≥' : '≤') + fmtNum(x.ind.meta) + unit, x.ok ? '#2DB36A' : '#FF8A3D'] : ['—', 'preencher', '#9AA0AA'];
-  const [cv, cm, cc] = indK(cmv, '%');
-  const [nv, nm, nc] = indK(nps, '');
 
   // To Do: só a lista (as tarefas marcadas para o Início)
   const pend = s.todos.filter((x) => x.home && !x.done).sort(sortTodos);
@@ -62,9 +58,7 @@ export function render() {
       </header>
       <a class="success" href="#/semanas"><span>Sucesso da semana</span><span class="grow">${bar(ws.pct, pctColor(ws.pct), 4)}</span><b>${ws.pct}%</b></a>
       ${new Date().getHours() >= 17 && !(s.dias || {})[t] ? `<a class="card dia-aviso" href="#/inicio">${icon('flag', 18)}<span class="grow"><b>Hora de encerrar o dia</b><span class="small"> · veja o percentual e remaneje o que ficou pendente</span></span>${icon('next', 16)}</a>` : ''}
-      <div class="kpis">
-        ${kpi('CMV', cv, cm, cc, '#/indicadores/CMV')}
-        ${kpi('NPS', nv, nm, nc, '#/indicadores/NPS')}
+      <div class="kpis kpis-2">
         ${kpi('Feedbacks', fbp ? fbp : icon('check', 18), fbp ? 'pendentes' : 'tudo ok', fbp ? 'var(--text)' : '#2DB36A', '#/feedbacks')}
         ${kpi('Manut.', late ? late : icon('check', 18), late ? 'atrasadas' : 'em dia', late ? '#FF8A3D' : '#2DB36A', '#/manutencao')}
       </div>

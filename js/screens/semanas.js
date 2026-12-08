@@ -49,10 +49,6 @@ function linhas() {
   const ev = (s.eventos || []).filter((e) => noMes(e.data) && e.data <= t);
   add('agenda', 'cal', 'Eventos com nota emitida', ev.filter((e) => e.notaEmitida).length, ev.length);
 
-  // Indicadores preenchidos no mês
-  let indT = 0, indF = 0;
-  for (const ind of s.inds || []) for (const l of Object.keys(ind.v || {})) { indT++; const v = ind.v[l][mk]; if (v !== undefined && v !== null && v !== '') indF++; }
-  add('indicadores', 'chart', 'Indicadores preenchidos', indF, indT);
 
   // Documentos em dia (não vencidos)
   const dc = (s.docs || []).filter((d) => d.validade);

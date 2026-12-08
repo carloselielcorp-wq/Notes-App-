@@ -19,7 +19,6 @@ import * as agenda from './screens/agenda.js';
 import * as tarefas from './screens/tarefas.js';
 import * as pessoas from './screens/pessoas.js';
 import * as manut from './screens/manutencao.js';
-import * as inds from './screens/indicadores.js';
 import * as docs from './screens/documentos.js';
 import * as semanas from './screens/semanas.js';
 import * as ia from './screens/assistente.js';
@@ -30,7 +29,7 @@ import * as cronograma from './screens/cronograma.js';
 
 const ROUTES = {
   inicio: dia.render, // a tela inicial é o Meu dia
-  painel: inicio.render, // o painel antigo (indicadores, To Do e recorrentes)
+  painel: inicio.render, // o painel antigo (To Do e recorrentes)
   todo: todo.render,
   notas: notas.render,
   dia: dia.render,
@@ -44,7 +43,6 @@ const ROUTES = {
   ape: () => pessoas.render('ape'),
   feedbacks: () => pessoas.render('fb'),
   manutencao: manut.render,
-  indicadores: inds.render,
   documentos: docs.render,
   semanas: semanas.render,
   assistente: ia.render,
@@ -77,10 +75,10 @@ function render() {
 }
 
 // Cor do ícone de cada tela na lista
-const COR = { inicio: '#E8A317', painel: '#6440E8', agenda: '#2F6BFF', todo: '#F97316', compras: '#2F8A4E', extras: '#0EA5A4', notas: '#0284C7', semanas: '#0EA5A4', assistente: '#A855F7', pessoas: '#EC4899', indicadores: '#16A34A', manutencao: '#F59E0B', documentos: '#6366F1', checklist: '#0D9488', folgas: '#E11D48', atas: '#7C3AED', cronograma: '#0891B2' };
+const COR = { inicio: '#E8A317', painel: '#6440E8', agenda: '#2F6BFF', todo: '#F97316', compras: '#2F8A4E', extras: '#0EA5A4', notas: '#0284C7', semanas: '#0EA5A4', assistente: '#A855F7', pessoas: '#EC4899', manutencao: '#F59E0B', documentos: '#6366F1', checklist: '#0D9488', folgas: '#E11D48', atas: '#7C3AED', cronograma: '#0891B2' };
 const PESSOAS = ['pessoas', 'passaporte', 'ape', 'feedbacks'];
 // Nome da tela no topo (celular)
-const TITULO = { inicio: 'Início', dia: 'Início', painel: 'Painel', agenda: 'Agenda', extras: 'Extras', todo: 'To Do', compras: 'Compras', notas: 'Notas', atas: 'Atas', pessoas: 'Pessoas', folgas: 'Folgas', semanas: 'Semanas', assistente: 'Assistente', indicadores: 'Indicadores', manutencao: 'Manutenção', checklist: 'Checklist', documentos: 'Documentos', tarefas: 'Configurações', cronograma: 'Cronograma' };
+const TITULO = { inicio: 'Início', dia: 'Início', painel: 'Painel', agenda: 'Agenda', extras: 'Extras', todo: 'To Do', compras: 'Compras', notas: 'Notas', atas: 'Atas', pessoas: 'Pessoas', folgas: 'Folgas', semanas: 'Semanas', assistente: 'Assistente', manutencao: 'Manutenção', checklist: 'Checklist', documentos: 'Documentos', tarefas: 'Configurações', cronograma: 'Cronograma' };
 // Navegação em lista (barra lateral no computador, menu ☰ no celular)
 // Itens do menu: [ícone, nome, contador]. "#Nome" é um título de seção.
 // A ordem é sua: clique e arraste os itens (fica salva em settings.ordemMenu).
@@ -109,7 +107,6 @@ function navHTML(r, gaveta) {
     pessoas: ['users', 'Pessoas', () => n(peoplePending(['pass', 'ape35', 'ape85']) + fbPending())],
     semanas: ['week', 'Semanas'],
     assistente: ['spark', 'Assistente'],
-    indicadores: ['chart', 'Indicadores'],
     manutencao: ['wrench', 'Manutenção', () => n(maintLate(), true)],
     documentos: ['doc', 'Documentos', () => n(docsPendentes() + extPendentes(), true)],
     atas: ['clip', 'Atas', () => n(atas.perguntasAbertas())],

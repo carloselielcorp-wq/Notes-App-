@@ -1,5 +1,5 @@
 // Pesquisa global do topo: procura em tudo (tarefas, agenda, pessoas, manutenção,
-// documentos, indicadores, recorrentes e telas) e abre o item escolhido.
+// documentos, recorrentes e telas) e abre o item escolhido.
 // Atalhos: Ctrl+K ou "/" para focar · ↑ ↓ para escolher · Enter para abrir · Esc para fechar.
 import { get, LOJAS } from './store.js';
 import { icon } from './ui.js';
@@ -11,7 +11,7 @@ import { plain } from './md.js';
 
 const PAGES = [
   ['inicio', 'Início · Meu dia', 'home'], ['painel', 'Painel', 'grid'], ['agenda', 'Agenda', 'cal'], ['todo', 'To Do', 'todo'], ['compras', 'Compras', 'cart'], ['extras', 'Extras', 'clock'], ['notas', 'Notas', 'note'], ['assistente', 'Assistente IA', 'spark'],
-  ['pessoas', 'Pessoas', 'users'], ['passaporte', 'Passaporte (Pessoas)', 'card'], ['ape', 'APE (Pessoas)', 'clip'], ['feedbacks', 'Feedbacks (Pessoas)', 'chat'], ['indicadores', 'Indicadores', 'chart'],
+  ['pessoas', 'Pessoas', 'users'], ['passaporte', 'Passaporte (Pessoas)', 'card'], ['ape', 'APE (Pessoas)', 'clip'], ['feedbacks', 'Feedbacks (Pessoas)', 'chat'],
   ['manutencao', 'Manutenção', 'wrench'], ['documentos', 'Documentos', 'doc'], ['semanas', 'Progresso semanal', 'week'],
   ['atas', 'Atas, reuniões, pautas e perguntas', 'clip'], ['tarefas', 'Configurações', 'gear']
 ];
@@ -89,7 +89,6 @@ function collect(q) {
     ic: 'doc', c: '#F2B630', sc: score(d.name), run: () => go('documentos')
   })));
 
-  add('Indicadores', s.inds.filter((i) => hit(i.name)).map((i) => ({ t: i.name, m: 'Meta ' + (i.up ? '≥ ' : '≤ ') + i.meta + i.unit, ic: 'chart', c: '#5B9BFF', sc: score(i.name), run: () => go('indicadores/' + encodeURIComponent(i.name)) })));
 
   add('Tarefas recorrentes', s.recurring.filter((r) => hit(r.t)).map((r) => ({ t: r.t, m: ({ daily: 'Diária', weekly: 'Semanal', monthly: 'Mensal' })[r.kind] + (r.on ? '' : ' · desativada'), ic: 'clock', c: catOf(r.cat)[1], sc: score(r.t), run: () => go('tarefas') })));
 

@@ -1368,3 +1368,40 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; touch-action: man
 .cr-ic { width: 22px; height: 22px; flex-shrink: 0; border-radius: 50%; display: grid; place-items: center; background: var(--c); color: #fff; position: relative; z-index: 1; }
 .cr-t { flex: 1; min-width: 0; font-size: 14px; line-height: 1.35; padding-top: 2px; }
 .cr-t small { display: block; color: var(--muted); font-size: 12px; }
+
+/* ============ Painéis mais simples e calmos ============ */
+/* Cartões: sem contorno pesado, cantos mais redondos, mais respiro; título sem linha embaixo */
+.card { border-color: transparent; border-radius: 16px; padding: 16px 18px; margin-bottom: 16px; box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 4px 16px rgba(0,0,0,.04); }
+[data-theme=dark] .card { border-color: rgba(255,255,255,.05); box-shadow: none; }
+.card-h { border-bottom: 0; padding-bottom: 0; margin-bottom: 10px; }
+.card-h .t { font-size: 15px; font-weight: 650; letter-spacing: -.01em; }
+.card-h .t svg { display: none; }
+.cnt { background: none; color: var(--dim); font-weight: 600; padding: 0 2px; }
+/* Linhas das listas: mais altas e com texto secundário discreto */
+.tl { min-height: 38px; padding: 4px 6px; border-radius: 10px; }
+.tl-m { display: block; margin-left: 0; margin-top: 1px; font-size: 12px; opacity: .85; }
+.fb-g { margin-top: 10px; }
+.fb-g span { font-size: 11px; letter-spacing: .04em; text-transform: uppercase; color: var(--dim); font-weight: 600; }
+.pill { border-radius: 99px; }
+.dia-grid { gap: 0 20px; }
+/* abas por loja: discretas */
+.di-abas { background: none; border: 0; padding: 0; gap: 6px; margin: 0 0 6px; }
+.di-abas button { border-radius: 99px; padding: 4px 12px; min-height: 30px; font-size: 12.5px; border: 1px solid var(--line); background: none; }
+.di-abas button.on { background: var(--text); color: var(--card); border-color: var(--text); }
+.di-abas button.on .at-n { color: inherit; opacity: .7; }
+/* Campo de nova pendência no fim do cartão */
+.dia-incluir.di-fim { margin: 12px 0 0; padding: 4px 4px 4px 14px; border-radius: 99px; border: 1px solid var(--line); background: var(--card2); }
+.di-fim input { font-size: 15px !important; }
+.di-mais { width: 34px; height: 34px; flex-shrink: 0; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: #fff; }
+.di-mais:active { transform: scale(.94); }
+/* Celular: o campo fica preso embaixo da tela enquanto o cartão de pendências está visível */
+@media (max-width: 620px) {
+  .di-card { padding-bottom: 0; }
+  .dia-incluir.di-fim { position: sticky; bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 5; margin: 12px -6px 12px; background: var(--card); box-shadow: 0 6px 24px rgba(0,0,0,.16); border-color: var(--line-2); }
+  .card { padding: 14px 14px; border-radius: 14px; }
+}
+/* Painel: dois indicadores rápidos (feedbacks e manutenção) */
+.kpis.kpis-2 { grid-template-columns: repeat(2, 1fr); }
+.tl-t { font-size: 14px; }
+.di-mais { color: var(--card); }
+.di-card .card-h .t { flex: 0 0 auto; }

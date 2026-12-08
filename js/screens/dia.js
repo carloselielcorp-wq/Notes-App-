@@ -4,7 +4,7 @@
 import { get, update, LOJAS } from '../store.js';
 import { perguntasParaSugerir, colocarPerguntaNoDia } from './atas.js';
 import { header, icon, refresh, bar, pctColor, openSheet, closeSheet, renderSheet, toast, tabs, toastAcao, destacar, aoDeslizar } from '../ui.js';
-import { occurrences, toggleRec, recLevel, toggleTodo, todoLevel, fbPending, maintStatus, extStatus, indsToFill, weekStats, addLog, removeLog } from '../logic.js';
+import { occurrences, toggleRec, recLevel, toggleTodo, todoLevel, fbPending, maintStatus, extStatus, weekStats, addLog, removeLog } from '../logic.js';
 import { PRIO, classify, nextColor } from '../ai.js';
 import { today, addDays, weekStart, longDate, br, esc, uid, norm, diffDays, monthKey, monthLen, dow, DOW_SHORT, DOW_FULL, monthName, nowTime } from '../util.js';
 import { todoRow, sortTodos, menuTarefa } from './todo.js';
@@ -156,9 +156,7 @@ function sugestoes(T) {
   for (const l of LOJAS) { const xs = (s.compras || []).filter((c) => c.loja === l && c.status === 'comprar' && (c.urg || (c.para && c.para <= T))); if (xs.length) criar('Fazer o pedido de compras · ' + l, 'Compras · ' + xs.length + ' ite' + (xs.length > 1 ? 'ns' : 'm') + (xs.some((c) => c.urg) ? ' urgente' + (xs.length > 1 ? 's' : '') : ' para até ' + br(T)), xs.some((c) => c.urg) ? 'alta' : 'media'); }
   // Compras em Aguardando com a previsão de retomada vencendo: cobrar
   for (const c of (s.compras || []).filter((y) => y.status === 'aguardando' && y.previsao && y.previsao <= T)) criar('Cobrar: ' + c.item + ' (' + c.motivo.toLowerCase() + ')', 'Compras · ' + c.loja + ' · previsão ' + br(c.previsao), c.previsao < T ? 'alta' : 'media');
-  // Indicadores do mês ainda sem preencher (começo do mês)
-  const ind = indsToFill();
-  if (ind && dm <= 12) criar('Preencher os indicadores do mês (' + ind + ')', 'Indicadores · ' + monthName(monthKey(T)).toLowerCase(), dm >= 5 ? 'alta' : 'media');  for (const x of s.todos.filter((y) => !y.done && !y.date && !y.semana).sort(sortTodos).slice(0, 3)) mover(x, 'To Do · sem data');
+  for (const x of s.todos.filter((y) => !y.done && !y.date && !y.semana).sort(sortTodos).slice(0, 3)) mover(x, 'To Do · sem data');
   // ordem: prioridade (urgente primeiro); dentro da mesma prioridade, a ordem acima
   return out.map((o, i) => ({ ...o, i })).sort((a, b) => PRIO[a.lv].rank - PRIO[b.lv].rank || a.i - b.i).slice(0, 14);
 }
@@ -283,12 +281,10 @@ export function render() {
         ${feitasDepois ? `<div class="small mt8">+ ${feitasDepois} feita${feitasDepois > 1 ? 's' : ''} depois do encerramento</div>` : ''}
         <button class="btn mt12 block dia-st" data-a="reabrir" title="Reabrir para concluir mais coisas; as remanejadas voltam para o dia">${icon('back', 15)} Reabrir o dia</button>${dow(D) === 6 ? `<button class="btn ${(s.semanas || {})[weekStart(D)] ? '' : 'primary'} mt8 block" data-a="fecharSemana">${(s.semanas || {})[weekStart(D)] ? 'Rever o fechamento da semana' : 'Fechar a semana'}</button>` : ''}</section>`
     : `<section class="card dia-fim"><div class="card-h"><span class="t">${icon('flag', 16)} Fim do dia</span>${it.pct !== null ? `<b style="color:${pctColor(it.pct)}">${it.pct}%</b>` : ''}</div>
-        <div class="small dia-fim-txt">Ao encerrar, calculo o percentual do dia e você decide o que fazer com o que ficou pendente.</div>
         <button class="btn primary mt12 block" data-a="encerrar">Encerrar o dia</button></section>`;
 
-  const sugCard = D < t ? '' : `<section class="card"><div class="card-h"><span class="t">${icon('spark', 16)} Sugestões para ${D === t ? 'amanhã' : br(T)}<span class="tl-m">por prioridade</span></span>${ui.sug.length > 1 ? '<button class="pill" data-a="incluirTodas">Incluir todas</button>' : ''}</div>
-      <div class="tlist">${ui.sug.map((x, i) => `<div class="tl"><span class="dot" style="background:${PRIO[x.lv].color};margin:0 4px" role="img" aria-label="Prioridade ${PRIO[x.lv].name}"></span><span class="tl-t">${esc(x.t)}<span class="tl-m">${esc(PRIO[x.lv].name)} · ${esc(x.m)}</span></span><button class="pill" data-a="incluir" data-i="${i}">+ Incluir</button></div>`).join('') || '<div class="empty">Nenhuma sugestão agora. Tudo em ordem!</div>'}</div>
-      <div class="tiny mt8 so-pc">As recorrentes de ${D === t ? 'amanhã' : br(T)} entram sozinhas.</div></section>`;
+  const sugCard = D < t ? '' : `<section class="card"><div class="card-h"><span class="t">${icon('spark', 16)} Sugestões para ${D === t ? 'amanhã' : br(T)}</span>${ui.sug.length > 1 ? '<button class="pill" data-a="incluirTodas">Incluir todas</button>' : ''}</div>
+      <div class="tlist">${ui.sug.slice(0, ui.sugTodas ? 99 : 4).map((x, i) => `<div class="tl"><span class="dot" style="background:${PRIO[x.lv].color};margin:0 4px" role="img" aria-label="Prioridade ${PRIO[x.lv].name}"></span><span class="tl-t">${esc(x.t)}<span class="tl-m">${esc(x.m)}</span></span><button class="pill" data-a="incluir" data-i="${i}">+ Incluir</button></div>`).join('') || '<div class="empty">Nenhuma sugestão agora. Tudo em ordem!</div>'}</div>${ui.sug.length > 4 ? `<button class="lnk small mt8" data-a="verSug">${ui.sugTodas ? 'Mostrar menos' : 'Ver todas (' + ui.sug.length + ')'}</button>` : ''}</section>`;
 
   // ---------- Atividades: Diárias (do dia), Semanais (da semana) e Mensais (do mês) ----------
   const at = atividades(D);
@@ -306,7 +302,7 @@ export function render() {
   const ativCard = `<section class="card"><div class="card-h"><span class="t">Atividades</span>
         ${lista.length ? `<span class="small">${feitasK} de ${lista.length} ${K[ui.rec][1]}</span>` : ''}<a class="small" href="#/tarefas">configurar</a></div>
       ${tabs(['daily', 'weekly', 'monthly'].map((k) => { const n = at[k].filter((o) => !o.done).length; const a = k === 'daily' ? 0 : at[k].filter(recAtrasada).length; return { v: k, label: K[k][0] + (n ? ' · ' + n : ' ✓') + (a ? ' (' + a + ' atrasada' + (a > 1 ? 's' : '') + ')' : ''), on: ui.rec === k, ok: !n }; }), 'recTab')}
-      ${ui.rec === 'monthly' && lista.length ? `<div class="mb8">${bar((feitasK / lista.length) * 100, pctColor((feitasK / lista.length) * 100), 4)}<div class="tiny mt8">${lista.length - feitasK} pendente${lista.length - feitasK === 1 ? '' : 's'} no mês de ${monthName(monthKey(D)).toLowerCase()}</div></div>` : ''}
+      ${ui.rec === 'monthly' && lista.length ? `<div class="mb8">${bar((feitasK / lista.length) * 100, pctColor((feitasK / lista.length) * 100), 4)}</div>` : ''}
       <div class="tlist">${lista.filter((o) => !o.done).map(ativRow).join('') || `<div class="empty">${lista.length ? 'Tudo feito ' + K[ui.rec][1] + ' ✓' : 'Nenhuma atividade ' + K[ui.rec][0].toLowerCase().replace(/s$/, '') + ' ' + K[ui.rec][2] + '.'}</div>`}
         <label class="tl tl-add">${icon('plus', 16)}<input id="nova-diaria" data-enter="novaDiaria" placeholder="${esc(ph)}" autocomplete="off" maxlength="120" aria-label="${esc(ph)}"></label></div></section>`;
 
@@ -322,20 +318,18 @@ export function render() {
   const feitasTodo = s.todos.filter((x) => x.done && (x.date === D || x.doneAt === D));
   const nFeitas = feitasRec.length + feitasTodo.length;
   const feitasCard = nFeitas ? `<section class="card"><button class="tl-sec" data-a="verFeitas" aria-expanded="${ui.feitas}" style="padding:2px 0">${icon(ui.feitas ? 'chev' : 'next', 14)} ✓ Feitas ${rotulo(D) ? rotulo(D).toLowerCase() : 'em ' + br(D)} · ${nFeitas}</button>
-      ${ui.feitas ? `<div class="tlist mt8">${feitasRec.map(recRow).join('')}${feitasTodo.map((x) => todoRow(x, t)).join('')}</div><div class="tiny mt8">Marque a caixa de novo para desfazer: volta para a lista.</div>` : ''}</section>` : '';
+      ${ui.feitas ? `<div class="tlist mt8">${feitasRec.map(recRow).join('')}${feitasTodo.map((x) => todoRow(x, t)).join('')}</div>` : ''}</section>` : '';
   const blocosEsq = {
-    pend: `<section class="card"><div class="card-h"><span class="t">Pendências do dia</span>${outras ? `<span class="cnt">${outras}</span>` : ''}<button class="pill" data-a="puxar" title="Escolher tarefas do To Do para este dia">${icon('plus', 13)} Puxar do To Do</button></div>
-            <div class="seg di-abas" role="group" aria-label="Mostrar pendências por loja">${[['', 'Geral'], ...LOJAS.map((l) => [l, l]), ['Ambas', 'Ambas']].map(([v, l]) => { const n = contaLoja(v); const on = v ? sel.includes(v) : !sel.length; return `<button class="${on ? 'on' : ''}" data-a="lojaInc" data-v="${esc(v)}" aria-pressed="${on}">${!v ? icon('grid', 13) + ' ' : v === 'Ambas' ? icon('users', 13) + ' ' : icon('store', 13) + ' '}${esc(l)}${n ? ` <em class="at-n">${n}</em>` : ''}</button>`; }).join('')}</div>
-            <div class="dia-incluir"><span class="di-ic">${icon('plus', 18)}</span><input id="incluir-dia" data-enter="incluirNoDia" placeholder="${celular() ? (lojaNova ? 'Pendência de ' + esc(lojaNova) + '…' : 'Incluir pendência…') : lojaNova ? 'Pendência de ' + esc(lojaNova) + ' para ' + (rotulo(D) ? rotulo(D).toLowerCase() : br(D)) + ' · ex.: trocar lâmpada do balcão' : 'O que mais precisa fazer ' + (rotulo(D) ? rotulo(D).toLowerCase() : 'em ' + br(D)) + '? · das duas lojas ou outras pendências'}" autocomplete="off" maxlength="160" aria-label="Incluir tarefa neste dia"><kbd title="Atalho: tecla N">N</kbd><button class="btn primary" data-a="incluirBtn">Incluir</button></div>
-            <div class="tiny di-dica">${lojaTab ? 'Mostrando ' + esc(lojaTab) + ' (dá para marcar mais de uma). ' + (lojaNova ? 'O que incluir fica marcado como ' + esc(lojaNova) + '.' : 'O que incluir fica para ambas as lojas (sem loja).') : 'Geral mostra tudo. O que incluir aqui fica sem loja (as duas lojas ou outras pendências), a não ser que você escreva o nome da loja no texto.'}</div>
-            ${corpo}</section>`,
-    janela: jan.length && D >= t ? `<section class="card"><div class="card-h"><span class="t">Janela da semana</span><span class="small">para remanejar</span></div><div class="tlist">${jan.map(janRow).join('')}</div>
-            <div class="tiny mt8">Escolha em que dia fazer. Enquanto não escolher, fica aqui durante a semana.</div></section>` : '',
+    pend: `<section class="card di-card"><div class="card-h"><span class="t">Pendências</span>${outras ? `<span class="cnt">${outras}</span>` : ''}<span class="grow"></span><button class="lnk small" data-a="puxar" title="Escolher tarefas do To Do para este dia">Puxar do To Do</button></div>
+            <div class="seg di-abas" role="group" aria-label="Mostrar pendências por loja">${[['', 'Todas'], ...LOJAS.map((l) => [l, l]), ['Ambas', 'Ambas']].map(([v, l]) => { const n = contaLoja(v); const on = v ? sel.includes(v) : !sel.length; return `<button class="${on ? 'on' : ''}" data-a="lojaInc" data-v="${esc(v)}" aria-pressed="${on}">${esc(l)}${n ? ` <em class="at-n">${n}</em>` : ''}</button>`; }).join('')}</div>
+            ${corpo}
+            <div class="dia-incluir di-fim"><input id="incluir-dia" data-enter="incluirNoDia" placeholder="${lojaNova ? 'Nova pendência de ' + esc(lojaNova) + '…' : 'Nova pendência' + (rotulo(D) ? ' para ' + rotulo(D).toLowerCase() : ' em ' + br(D)) + '…'}" autocomplete="off" maxlength="160" aria-label="Incluir tarefa neste dia"><button class="di-mais" data-a="incluirBtn" aria-label="Incluir" title="Incluir (Enter)">${icon('plus', 18)}</button></div></section>`,
+    janela: jan.length && D >= t ? `<section class="card"><div class="card-h"><span class="t">Janela da semana</span></div><div class="tlist">${jan.map(janRow).join('')}</div></section>` : '',
     agenda: '' // os compromissos agora ficam no topo do Início (antes dos cartões)
   };
   const blocosDir = { fim: encerrar, ativ: ativCard, sug: sugCard, hist: histCard };
   return {
-    html: `${header(saud() + (s.user.name ? ', ' + s.user.name.split(' ')[0] : ''), 'Seu dia: pendências, atividades e sugestões').replace('class="top"', 'class="top dia-cab"')}
+    html: `${header(saud() + (s.user.name ? ', ' + s.user.name.split(' ')[0] : ''), '').replace('class="top"', 'class="top dia-cab"')}
       <div class="dia-linha">
         <div class="dia-q"><span class="dia-rot">${rotulo(D) || (D < t ? 'Passado' : 'Próximo')}</span><b class="dia-data">${esc(dataLonga(D))}</b></div>
         <nav class="dia-semana" aria-label="Escolher o dia">
@@ -375,6 +369,7 @@ export function render() {
       incluirTodas: () => { const l = ui.sug.slice(); update((st) => l.forEach((x) => x.run(st))); toast(l.length + ' incluídas em ' + (rotulo(T) || br(T)).toLowerCase()); },
       novaDiaria: (v) => criarDiaria(v, ui.rec, D),
       verFeitas: () => { ui.feitas = !ui.feitas; refresh(); },
+      verSug: () => { ui.sugTodas = !ui.sugTodas; refresh(); },
       // botão direito: tarefas, atividades recorrentes e sugestões
       menu: (alvo) => {
         const m = menuTarefa(alvo);

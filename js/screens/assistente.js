@@ -16,8 +16,6 @@ const HELP = `Posso ajustar seus dados. Exemplos:
 • prioridade de pagar fornecedor para urgente
 • prazo de pagar fornecedor para 20/12
 • criar categoria Delivery  ·  excluir categoria Delivery
-• meta do CMV para 29
-• auditoria parnamirim novembro 91
 • mudar revisar escala para sexta
 • mudar limpeza preventiva para dia 20
 • desativar sincronizar inventários
@@ -52,7 +50,7 @@ function findRec(q) {
   for (const r of s.recurring) { const n = words.filter((w) => norm(r.t).includes(w)).length; if (n > sc) { sc = n; best = r; } }
   return sc ? best : null;
 }
-const findInd = (t) => get().inds.find((i) => new RegExp('\\b' + norm(i.name) + '\\b').test(t));
+const findInd = () => null; // os indicadores saíram do app
 const findLoja = (t) => (t.includes('parnamirim') ? 'Parnamirim' : t.includes('lagoa') ? 'Lagoa Mall' : '');
 
 // ---------- Extintores e documentos ----------
@@ -433,7 +431,7 @@ export function desfazer(id) {
   update((s2) => { s2.requests = requests; s2.chat = chat.concat([{ id: uid(), role: 'ai', text: 'Desfeito.' }]).slice(-60); });
   toast('Desfeito');
 }
-export const OLA = 'Oi! Eu ajusto categorias, prazos, prioridades, metas, indicadores e tarefas recorrentes, crio tarefas e coloco compromissos na agenda: é só descrever (o quê, dia, hora e loja). Escreva "ajuda" para ver exemplos.';
+export const OLA = 'Oi! Eu ajusto categorias, prazos, prioridades e tarefas recorrentes, crio tarefas e coloco compromissos na agenda: é só descrever (o quê, dia, hora e loja). Escreva "ajuda" para ver exemplos.';
 
 let draft = '';
 // a caixa de texto cresce até ~6 linhas (Shift+Enter quebra a linha; Enter envia)
