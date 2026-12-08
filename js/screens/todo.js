@@ -1,9 +1,9 @@
 // To Do: só a lista. "A fazer" (com o campo para adicionar) e "Feitas" (tarefas realizadas, por dia e por mês).
 import { get, update, LOJAS } from '../store.js';
-import { header, icon, refresh, tabs, comDesfazer, toast, toastAcao, destacar } from '../ui.js';
+import { header, icon, refresh, tabs, comDesfazer, toast, toastAcao, destacar, openSheet, closeSheet, renderSheet, chips } from '../ui.js';
 import { todoLevel, toggleTodo, removeLog } from '../logic.js';
 import { PRIO } from '../ai.js';
-import { today, br, esc, monthKey, addMonths, monthName, addDays, dow, DOW_SHORT, uid, weekStart, norm } from '../util.js';
+import { today, br, esc, monthKey, addMonths, monthName, addDays, dow, DOW_SHORT, uid, weekStart, norm, janelas } from '../util.js';
 import { openTask, quickTodo } from './tasksheet.js';
 
 const ui = { view: 'pend', month: null, from: '', loja: '', q: '' };
@@ -30,6 +30,27 @@ export function excluirTarefa(id) {
   comDesfazer('del:' + id, `[data-id="${id}"]`, 'excluir', () => update((s2) => { s2.todos = s2.todos.filter((y) => y.id !== id); removeLog(s2, 'todo:' + id); }), 'Tarefa excluída · ' + x.title);
 }
 const moverData = (id, d, msg) => { update((s2) => { const y = s2.todos.find((z) => z.id === id); if (y) { y.date = d; y.semana = ''; if (!d) y.time = ''; } }); toast(msg); };
+// Novo prazo: escolhe uma janela (esta semana, próxima, mês, próximo mês) ou uma data
+export function novoPrazo(id) {
+  const x = get().todos.find((y) => y.id === id);
+  if (!x) return;
+  const t = today();
+  const st = { data: x.date && x.date > t ? x.date : addDays(t, 1) };
+  const ops = [[addDays(t, 1), 'Amanhã (' + br(addDays(t, 1)) + ')'], ...janelas(t).map(([, l, d]) => [d, l])];
+  openSheet(() => ({
+    html: `<div class="sheet-t">Novo prazo</div>
+      <div class="small mb8"><b>${esc(x.title)}</b>${x.date ? ' · prazo atual ' + br(x.date) : ' · sem prazo'}</div>
+      <div class="field">${chips(ops.map(([v, l]) => ({ v, label: l, on: st.data === v })), 'jan')}</div>
+      <div class="field"><label for="np-d">Ou escolha a data</label><input id="np-d" type="date" data-ch="data" value="${esc(st.data)}" min="${t}" style="width:180px"></div>
+      <div class="actions"><button class="btn" data-a="fechar">Cancelar</button><button class="btn primary" data-a="ok">Mudar para ${br(st.data)}</button></div>`,
+    on: {
+      jan: (d) => { st.data = d.v; renderSheet(); },
+      data: (v) => { if (v) { st.data = v; renderSheet(); } },
+      fechar: () => closeSheet(),
+      ok: () => { closeSheet(); moverData(id, st.data, 'Novo prazo · ' + br(st.data)); }
+    }
+  }));
+}
 export function menuTarefa(alvo) {
   const row = alvo.closest('[data-todo]');
   if (!row) return null;
@@ -43,6 +64,7 @@ export function menuTarefa(alvo) {
     ...(x.done ? [] : ['-',
       { label: 'Fazer hoje', icone: 'sun', fn: () => moverData(id, t, 'Para hoje') },
       { label: 'Fazer amanhã', icone: 'next', fn: () => moverData(id, addDays(t, 1), 'Para amanhã') },
+      { label: 'Novo prazo…', icone: 'clock', fn: () => novoPrazo(id) },
       { label: 'Tirar a data', icone: 'cal', fn: () => moverData(id, '', 'Sem data') }]),
     { label: 'Duplicar', icone: 'plus', fn: () => { update((s2) => { s2.todos.push({ ...x, id: uid(), done: false, doneAt: '', createdAt: t }); }); toast('Tarefa duplicada'); } },
     '-',

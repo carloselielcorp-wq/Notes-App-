@@ -3,7 +3,7 @@
 // ao abrir o app pela primeira vez, o aviso aparece em "Avisos do dia" (e no sininho do topo).
 import { get, update } from './store.js';
 import { toast } from './ui.js';
-import { today, addDays, uid, norm } from './util.js';
+import { today, addDays, addMonths, monthLen, uid, norm } from './util.js';
 
 const LINHA = '.tl:not(.tl-add), .item, .fim-it, .nn-item';
 
@@ -21,7 +21,7 @@ const marcado = (t) => (get().avisos || []).find((a) => !a.feito && norm(a.t) ==
 // item extra do menu da linha (ou nada, se o alvo não for uma pendência)
 export function opcaoAviso(alvo) {
   const row = alvo && alvo.closest && alvo.closest(LINHA);
-  if (!row || !row.closest('#main')) return null;
+  if (!row || !row.closest('#main') || row.classList.contains('av-l')) return null;
   const t = textoDaLinha(row);
   if (!t) return null;
   const ja = marcado(t);
@@ -36,5 +36,17 @@ export function marcarAviso(t, origem, rota, dia = addDays(today(), 1)) {
   });
   toast('🔔 Vou te avisar amanhã ao abrir o app');
 }
-export function avisoFeito(id) { update((st) => { const a = (st.avisos || []).find((x) => x.id === id); if (a) { a.feito = true; a.feitoEm = today(); } }); }
+// aviso que repete (toda semana / todo mês): ao marcar feito, já programa o próximo
+export function proximaData(a, base) {
+  if (a.rep === 'semana') { let d = a.dia; while (d <= base) d = addDays(d, 7); return d; }
+  if (a.rep === 'mes') { const dia = a.diaMes || Number(a.dia.slice(8)); let mk = a.dia.slice(0, 7); let d = a.dia; while (d <= base) { mk = addMonths(mk, 1); d = mk + '-' + String(Math.min(dia, monthLen(mk))).padStart(2, '0'); } return d; }
+  return '';
+}
+export function avisoFeito(id) {
+  update((st) => {
+    const a = (st.avisos || []).find((x) => x.id === id); if (!a) return;
+    const prox = proximaData(a, today());
+    if (prox) a.dia = prox; else { a.feito = true; a.feitoEm = today(); }
+  });
+}
 export function avisoAmanha(id) { update((st) => { const a = (st.avisos || []).find((x) => x.id === id); if (a) a.dia = addDays(today(), 1); }); }

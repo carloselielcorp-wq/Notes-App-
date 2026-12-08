@@ -4,6 +4,7 @@ import { header, icon, chips, refresh, openSheet, closeSheet, renderSheet, toast
 import { occurrences } from '../logic.js';
 import { today, br, esc, monthKey, addMonths, monthName, monthLen, dow, addDays, uid, longDate, weekStart, DOW_SHORT, DOW_FULL, nowTime, fmtNum, norm } from '../util.js';
 import { openTask } from './tasksheet.js';
+import { programarAviso } from './avisos.js';
 import { salvarAnexo, removerArquivo, verAnexo, tamanhoTxt } from '../anexos.js';
 
 export const TYPES = {
@@ -213,6 +214,30 @@ export function render() {
         const y = e.clientY - el.getBoundingClientRect().top;
         const m = Math.max(H0 * 60, Math.min(23 * 60, H0 * 60 + Math.floor((y / HH) * 2) * 30));
         openEvent(null, d.d, fromMin(m));
+      },
+      // botão direito no calendário: num compromisso, abrir/duplicar/mover/excluir; num dia, criar algo nele
+      menu: (alvo) => {
+        const ev = alvo.closest('[data-a="open"][data-src]');
+        if (ev) {
+          const { id, src } = ev.dataset;
+          const abrir = () => (src === 'agenda' ? openEvent(id) : src === 'eventos' ? abrirFesta(id) : src === 'extras' ? abrirExtra(id) : src === 'todo' ? openTask(id) : toast('Tarefa recorrente: marque como feita no Início.'));
+          const itens = [{ label: 'Abrir / editar', icone: 'pencil', fn: abrir }];
+          if (src === 'agenda') {
+            const e = (get().agenda || []).find((x) => x.id === id);
+            if (e) itens.push(
+              { label: 'Duplicar', icone: 'plus', fn: () => { update((s2) => { s2.agenda.push({ ...e, id: uid(), createdAt: today() }); }); toast('Compromisso duplicado'); } },
+              { label: 'Passar para o dia seguinte', icone: 'next', fn: () => { update((s2) => { const x = s2.agenda.find((y) => y.id === id); if (x) { if (x.ate && x.ate > x.date) x.ate = addDays(x.ate, 1); x.date = addDays(x.date, 1); } }); toast('Passou para ' + br(addDays(e.date, 1))); } },
+              '-', { label: 'Excluir', icone: 'trash', perigo: true, fn: () => comDesfazer('agenda-del:' + id, `[data-id="${id}"]`, 'excluir', () => update((s2) => { s2.agenda = s2.agenda.filter((x) => x.id !== id); }), 'Compromisso excluído') });
+          }
+          return itens;
+        }
+        const dia = alvo.closest('[data-d]');
+        const d = dia && /^\d{4}-\d{2}-\d{2}$/.test(dia.dataset.d) ? dia.dataset.d : '';
+        if (!d) return null;
+        return [{ label: 'Novo compromisso em ' + br(d), icone: 'plus', fn: () => openEvent(null, d) },
+          { label: 'Novo extra em ' + br(d), icone: 'users', fn: () => abrirExtra(null, { data: d }) },
+          { label: 'Ver o dia', icone: 'cal', fn: () => { ui.sel = d; ui.view = 'day'; ui.mini = monthKey(d); refresh(); setTimeout(scrollToWork, 0); } },
+          '-', { label: 'Programar aviso para ' + br(d), icone: 'bell', fn: () => programarAviso(d) }];
       },
       new: () => openEvent(null, ui.sel),
       open: (d) => {
