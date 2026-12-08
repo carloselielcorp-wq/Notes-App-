@@ -3,7 +3,6 @@ import { initPasta, aoMudarPasta, statusPasta } from './pasta.js';
 import { prepararComputador, iniciarComputador, aoMudarComputador, statusComputador, foiAtualizado } from './computador.js';
 import { setRefresh, setScreen, setDrawer, setChrome, openDrawer, closeDrawer, installEvents, renderSheet, openSheet, closeSheet, icon, toast } from './ui.js';
 import { initBusca, abrirBusca } from './busca.js';
-// (o botão flutuante do assistente saiu da tela; o Assistente continua no menu)
 import { iniciarNuvem, aoMudarNuvem, nuvemAtiva, statusNuvem } from './nuvem.js';
 import { fbPending, peoplePending, dayAlerts, yesterdaySummary, maintLate, extPendentes, docsPendentes } from './logic.js';
 import { today, longDate, esc } from './util.js';
@@ -21,7 +20,6 @@ import * as pessoas from './screens/pessoas.js';
 import * as manut from './screens/manutencao.js';
 import * as docs from './screens/documentos.js';
 import * as semanas from './screens/semanas.js';
-import * as ia from './screens/assistente.js';
 import * as atas from './screens/atas.js';
 import * as checklist from './screens/checklist.js';
 import * as folgas from './screens/folgas.js';
@@ -45,7 +43,6 @@ const ROUTES = {
   manutencao: manut.render,
   documentos: docs.render,
   semanas: semanas.render,
-  assistente: ia.render,
   atas: atas.render,
   checklist: checklist.render,
   folgas: folgas.render,
@@ -75,15 +72,15 @@ function render() {
 }
 
 // Cor do ícone de cada tela na lista
-const COR = { inicio: '#E8A317', painel: '#6440E8', agenda: '#2F6BFF', todo: '#F97316', compras: '#2F8A4E', extras: '#0EA5A4', notas: '#0284C7', semanas: '#0EA5A4', assistente: '#A855F7', pessoas: '#EC4899', manutencao: '#F59E0B', documentos: '#6366F1', checklist: '#0D9488', folgas: '#E11D48', atas: '#7C3AED', cronograma: '#0891B2' };
+const COR = { inicio: '#E8A317', painel: '#6440E8', agenda: '#2F6BFF', todo: '#F97316', compras: '#2F8A4E', extras: '#0EA5A4', notas: '#0284C7', semanas: '#0EA5A4', pessoas: '#EC4899', manutencao: '#F59E0B', documentos: '#6366F1', checklist: '#0D9488', folgas: '#E11D48', atas: '#7C3AED', cronograma: '#0891B2' };
 const PESSOAS = ['pessoas', 'passaporte', 'ape', 'feedbacks'];
 // Nome da tela no topo (celular)
-const TITULO = { inicio: 'Início', dia: 'Início', painel: 'Painel', agenda: 'Agenda', extras: 'Extras', todo: 'To Do', compras: 'Compras', notas: 'Notas', atas: 'Atas', pessoas: 'Pessoas', folgas: 'Folgas', semanas: 'Semanas', assistente: 'Assistente', manutencao: 'Manutenção', checklist: 'Checklist', documentos: 'Documentos', tarefas: 'Configurações', cronograma: 'Cronograma' };
+const TITULO = { inicio: 'Início', dia: 'Início', painel: 'Painel', agenda: 'Agenda', extras: 'Extras', todo: 'To Do', compras: 'Compras', notas: 'Notas', atas: 'Atas', pessoas: 'Pessoas', folgas: 'Folgas', semanas: 'Semanas', manutencao: 'Manutenção', checklist: 'Checklist', documentos: 'Documentos', tarefas: 'Configurações', cronograma: 'Cronograma' };
 // Navegação em lista (barra lateral no computador, menu ☰ no celular)
 // Itens do menu: [ícone, nome, contador]. "#Nome" é um título de seção.
 // A ordem é sua: clique e arraste os itens (fica salva em settings.ordemMenu).
 // (Extras e Indicadores saíram do menu a pedido; as telas e os dados continuam no app.)
-const MENU_PADRAO = ['inicio', 'cronograma', 'painel', 'agenda', 'todo', 'compras', 'notas', 'atas', 'pessoas', 'folgas', 'semanas', 'assistente', '#Operação', 'manutencao', 'checklist', 'documentos'];
+const MENU_PADRAO = ['inicio', 'cronograma', 'painel', 'agenda', 'todo', 'compras', 'notas', 'atas', 'pessoas', 'folgas', 'semanas', '#Operação', 'manutencao', 'checklist', 'documentos'];
 function ordemMenu() {
   const salva = ((get().settings || {}).ordemMenu || []).filter((k) => MENU_PADRAO.includes(k));
   // itens novos entram logo depois do item que vem antes deles na ordem padrão
@@ -106,7 +103,6 @@ function navHTML(r, gaveta) {
     notas: ['note', 'Notas', () => n(get().notes.filter((x) => !x.apagada).length)],
     pessoas: ['users', 'Pessoas', () => n(peoplePending(['pass', 'ape35', 'ape85']) + fbPending())],
     semanas: ['week', 'Semanas'],
-    assistente: ['spark', 'Assistente'],
     manutencao: ['wrench', 'Manutenção', () => n(maintLate(), true)],
     documentos: ['doc', 'Documentos', () => n(docsPendentes() + extPendentes(), true)],
     atas: ['clip', 'Atas', () => n(atas.perguntasAbertas())],
@@ -121,7 +117,7 @@ function navHTML(r, gaveta) {
   }).join('');
   return `
     <a class="sb-head" href="#/inicio" data-a="nav"><img src="icons/icon-192.png" alt=""><span>Notes App</span></a>
-    ${gaveta ? `<button class="sb-busca" data-a="buscar">${icon('search', 16)}<span>Pesquisar</span></button>` : ''}
+    <button class="sb-busca" data-a="buscar">${icon('search', 16)}<span class="grow">Pesquisar</span>${gaveta ? '' : '<kbd>Ctrl K</kbd>'}</button>
     <div class="sb-scroll" title="">${linhas}</div>
     ${gaveta ? '<div class="sb-dica">Segure um item e arraste para mudar a ordem</div>' : ''}
     <div class="sb-foot">${it('tarefas', 'gear', 'Configurações', '', false)}</div>`;
@@ -277,7 +273,7 @@ async function boot() {
   load();
   compras.gerarRecorrentes(); // compras recorrentes que venceram entram em A comprar
   installEvents();
-  setChrome({ openMenu: () => { renderDrawer(); openDrawer(); }, alerts: showAlerts, tema: trocarTema });
+  setChrome({ openMenu: () => { renderDrawer(); openDrawer(); }, alerts: showAlerts, tema: trocarTema, buscar: () => abrirBusca() });
   initBusca();
 
   setRefresh(render);

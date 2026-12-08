@@ -10,7 +10,7 @@ import { catOf } from './ai.js';
 import { plain } from './md.js';
 
 const PAGES = [
-  ['inicio', 'Início · Meu dia', 'home'], ['painel', 'Painel', 'grid'], ['agenda', 'Agenda', 'cal'], ['todo', 'To Do', 'todo'], ['compras', 'Compras', 'cart'], ['extras', 'Extras', 'clock'], ['notas', 'Notas', 'note'], ['assistente', 'Assistente IA', 'spark'],
+  ['inicio', 'Início · Meu dia', 'home'], ['painel', 'Painel', 'grid'], ['agenda', 'Agenda', 'cal'], ['todo', 'To Do', 'todo'], ['compras', 'Compras', 'cart'], ['extras', 'Extras', 'clock'], ['notas', 'Notas', 'note'],
   ['pessoas', 'Pessoas', 'users'], ['passaporte', 'Passaporte (Pessoas)', 'card'], ['ape', 'APE (Pessoas)', 'clip'], ['feedbacks', 'Feedbacks (Pessoas)', 'chat'],
   ['manutencao', 'Manutenção', 'wrench'], ['documentos', 'Documentos', 'doc'], ['semanas', 'Progresso semanal', 'week'],
   ['atas', 'Atas, reuniões, pautas e perguntas', 'clip'], ['tarefas', 'Configurações', 'gear']
@@ -142,7 +142,7 @@ function paint() {
 }
 
 function close() { box.hidden = true; input.setAttribute('aria-expanded', 'false'); document.body.classList.remove('busca-aberta'); }
-// Celular: a pesquisa fica no menu; ao tocar, ela abre no topo da tela.
+// A pesquisa fica no menu (computador e celular); ao tocar, ela abre no topo da tela.
 export function abrirBusca() { document.body.classList.add('busca-aberta'); input.value = ''; input.focus(); }
 function openResult(k) {
   const it = results[k];
@@ -173,7 +173,7 @@ export function initBusca() {
   window.addEventListener('hashchange', () => { if (document.body.classList.contains('busca-aberta')) { close(); input.blur(); } });
   document.addEventListener('keydown', (e) => {
     const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '');
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); input.focus(); input.select(); }
-    else if (e.key === '/' && !typing) { e.preventDefault(); input.focus(); }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); abrirBusca(); }
+    else if (e.key === '/' && !typing) { e.preventDefault(); abrirBusca(); }
   });
 }

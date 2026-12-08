@@ -149,10 +149,10 @@ export function render() {
       </section>
       ${nuvemCard()}
       ${pastaCard()}
-      <section class="card"><div class="card-h"><span class="t">Pedidos de melhoria</span><span class="small">${reqs.length}</span></div>
-        ${reqs.length ? reqs.map((r, i) => `<div class="item"><div class="main"><div class="ttl">${esc(r.text)}</div><div class="meta">${esc(r.date.split('-').reverse().join('/'))}</div></div><button class="ibtn" data-a="delReq" data-i="${i}" aria-label="Remover pedido">×</button></div>`).join('')
-        + `<button class="btn block mt12" data-a="copyReq">Copiar lista para levar ao Claude</button>` : '<div class="small">O que você pedir no Assistente e ele não conseguir fazer sozinho fica anotado aqui.</div>'}
-      </section>
+      ${reqs.length ? `<section class="card"><div class="card-h"><span class="t">Pedidos de melhoria</span><span class="small">${reqs.length}</span></div>
+        ${reqs.map((r, i) => `<div class="item"><div class="main"><div class="ttl">${esc(r.text)}</div><div class="meta">${esc(r.date.split('-').reverse().join('/'))}</div></div><button class="ibtn" data-a="delReq" data-i="${i}" aria-label="Remover pedido">×</button></div>`).join('')
+        + `<button class="btn block mt12" data-a="copyReq">Copiar lista para levar ao Claude</button>`}
+      </section>` : ''}
       <section class="card"><div class="card-h"><span class="t">Perfil</span></div>
         <div class="grid2"><div class="field"><label for="ini">Iniciais</label><input id="ini" maxlength="3" value="${esc(s.user.initials)}" data-ch="initials"></div>
         <div class="field"><label for="nm">Nome</label><input id="nm" value="${esc(s.user.name)}" data-ch="name" placeholder="Opcional"></div></div>
