@@ -1252,3 +1252,119 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; touch-action: man
 .fech-ul { margin: 0 0 4px; padding-left: 18px; }
 .fech-ul li { margin: 2px 0; line-height: 1.4; }
 .fech-ul .tl-m { margin-left: 4px; }
+
+/* ============ Notas no estilo do app Notas do iPhone (visual fixo) ============ */
+.nn { --nn-bg: #F2F2F7; --nn-cel: #FFFFFF; --nn-txt: #000; --nn-sub: #8A8A8E; --nn-lin: rgba(60,60,67,.18); --nn-cor: #D9A000; --nn-papel: #FFFFFF; --nn-sel: #FFF4CC;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  display: grid; gap: 0; background: var(--nn-bg); color: var(--nn-txt); border-radius: 14px; overflow: hidden; min-height: calc(100vh - 120px); border: 1px solid var(--nn-lin); }
+[data-theme=dark] .nn { --nn-bg: #000; --nn-cel: #1C1C1E; --nn-txt: #FFF; --nn-sub: #8D8D93; --nn-lin: rgba(84,84,88,.6); --nn-cor: #FFC300; --nn-papel: #1C1C1E; --nn-sel: #3A3420; }
+.nn-uma { grid-template-columns: 1fr; }
+.nn-duas { grid-template-columns: minmax(280px, 340px) 1fr; }
+.nn-tres { grid-template-columns: 240px minmax(280px, 340px) 1fr; }
+.nn-col { min-width: 0; display: flex; flex-direction: column; padding: 10px 14px 0; }
+.nn-duas .nn-col + .nn-col, .nn-tres .nn-col + .nn-col { border-left: 1px solid var(--nn-lin); }
+.nn-nota { background: var(--nn-papel); padding: 10px 22px 0; position: relative; }
+.nn-cab { display: flex; align-items: center; gap: 4px; min-height: 40px; }
+.nn-cab h2 { font-size: 22px; font-weight: 700; margin: 0; flex: 1; }
+.nn-h { font-size: 30px; font-weight: 800; letter-spacing: -.02em; margin: 2px 2px 8px; }
+.nn-ib { display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; color: var(--nn-cor); background: none; }
+.nn-ib:hover { background: var(--nn-lin); }
+.nn-volta { display: inline-flex; align-items: center; gap: 2px; color: var(--nn-cor); font-size: 16px; padding: 6px 4px 6px 0; background: none; }
+.nn-ok { color: var(--nn-cor); font-weight: 600; font-size: 16px; margin-left: 6px; }
+.nn-busca { display: flex; align-items: center; gap: 6px; background: var(--nn-lin); border-radius: 10px; padding: 0 10px; color: var(--nn-sub); margin-bottom: 10px; }
+.nn-busca input { flex: 1; border: 0 !important; background: none !important; box-shadow: none !important; padding: 8px 0 !important; color: var(--nn-txt); min-height: 0; }
+.nn-sub { font-size: 13px; font-weight: 700; color: var(--nn-txt); margin: 14px 4px 6px; }
+.nn-grupo { background: var(--nn-cel); border-radius: 11px; overflow: hidden; }
+.nn-pastas .nn-grupo { flex: none; }
+.nn-itens { flex: 1; overflow-y: auto; padding-bottom: 8px; }
+.nn-pastas { gap: 0; }
+.nn-pastas .nn-pe { margin-top: auto; }
+.nn-pasta { display: flex; align-items: center; gap: 10px; width: 100%; padding: 11px 12px; text-align: left; font-size: 16px; color: var(--nn-txt); background: none; position: relative; }
+.nn-pasta > svg:first-child { color: var(--nn-cor); }
+.nn-pasta em { font-style: normal; color: var(--nn-sub); }
+.nn-pasta > svg:last-child { color: var(--nn-sub); opacity: .6; }
+.nn-pasta + .nn-pasta::before, .nn-it + .nn-it::before { content: ""; position: absolute; top: 0; left: 14px; right: 0; border-top: 1px solid var(--nn-lin); }
+.nn-pasta.on, .nn-it.on, .nn-card.on { background: var(--nn-sel); }
+.nn-pasta:hover, .nn-it:hover { background: var(--nn-sel); }
+.nn-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.nn-tag { padding: 5px 11px; border-radius: 99px; background: var(--nn-cel); color: var(--nn-txt); font-size: 14px; }
+.nn-tag.on { background: var(--nn-cor); color: #000; }
+.nn-it { display: block; width: 100%; text-align: left; padding: 10px 14px; background: none; color: var(--nn-txt); position: relative; }
+.nn-it b { display: block; font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nn-it span { display: block; font-size: 14px; color: var(--nn-sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
+.nn-it span em { font-style: normal; color: var(--nn-txt); opacity: .75; margin-right: 4px; }
+.nn-it small { display: flex; align-items: center; gap: 4px; font-size: 12.5px; color: var(--nn-sub); margin-top: 2px; }
+.nn-gal { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px; }
+.nn-card { display: flex; flex-direction: column; text-align: center; background: none; color: var(--nn-txt); border-radius: 10px; padding: 4px; }
+.nn-card-p { height: 150px; overflow: hidden; background: var(--nn-papel); border: 1px solid var(--nn-lin); border-radius: 10px; padding: 8px; text-align: left; font-size: 7.5px; line-height: 1.35; pointer-events: none; }
+.nn-card-p h1 { font-size: 11px; margin: 0 0 3px; }
+.nn-card-p h2, .nn-card-p h3 { font-size: 9px; margin: 0 0 2px; }
+.nn-card-p ul, .nn-card-p ol { margin: 0; padding-left: 10px; }
+.nn-card-p table { border-collapse: collapse; }
+.nn-card-p td { border: 1px solid var(--nn-lin); padding: 1px 3px; }
+.nn-card b { font-size: 13px; margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nn-card em { font-style: normal; font-size: 12px; color: var(--nn-sub); }
+.nn-pe { display: flex; align-items: center; gap: 8px; padding: 6px 8px calc(8px + env(safe-area-inset-bottom)) 14px; border-top: 1px solid var(--nn-lin); margin: 0 -14px; background: var(--nn-bg); position: sticky; bottom: 0; }
+.nn-conta { text-align: center; font-size: 12px; color: var(--nn-txt); padding-left: 36px; }
+.nn-aviso { color: var(--nn-sub); font-size: 13px; margin: 0 4px 10px; }
+.nn-vazio { align-items: center; justify-content: center; gap: 12px; color: var(--nn-sub); }
+.nn-data { text-align: center; color: var(--nn-sub); font-size: 13px; margin: 2px 0 10px; }
+/* o editor */
+.nn-ed { flex: 1; outline: none; font-size: 17px; line-height: 1.45; color: var(--nn-txt); padding: 4px 0 30vh; min-height: 50vh; caret-color: var(--nn-cor); overflow-wrap: anywhere; position: relative; }
+.nn-ed.vazio::before { content: attr(data-vazio); color: var(--nn-sub); position: absolute; pointer-events: none; }
+.nn-ed > :first-child { font-size: 28px; font-weight: 800; line-height: 1.2; margin: 0 0 6px; letter-spacing: -.01em; }
+.nn-ed h1 { font-size: 28px; font-weight: 800; line-height: 1.2; margin: 6px 0; }
+.nn-ed h2 { font-size: 22px; font-weight: 700; margin: 6px 0; }
+.nn-ed h3 { font-size: 18px; font-weight: 700; margin: 4px 0; }
+.nn-ed div, .nn-ed p { margin: 0; }
+.nn-ed pre { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 15px; white-space: pre-wrap; margin: 4px 0; background: none; padding: 0; border: 0; }
+.nn-ed ul, .nn-ed ol { margin: 2px 0; padding-left: 26px; }
+.nn-ed ul.traco { list-style: none; }
+.nn-ed ul.traco > li { position: relative; }
+.nn-ed ul.traco > li::before { content: "–"; position: absolute; left: -18px; }
+.nn-ed ul.ck { list-style: none; padding-left: 32px; }
+.nn-ed ul.ck > li { position: relative; margin: 6px 0; }
+.nn-ed ul.ck > li::before { content: ""; position: absolute; left: -32px; top: .1em; width: 21px; height: 21px; border-radius: 50%; border: 1.6px solid var(--nn-sub); box-sizing: border-box; cursor: pointer; }
+.nn-ed ul.ck > li.on::before { background-color: var(--nn-cor); border-color: var(--nn-cor); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12.5l4 4 8-9'/%3E%3C/svg%3E"); background-size: 15px; background-position: center; background-repeat: no-repeat; }
+.nn-ed ul.ck > li.on { color: var(--nn-sub); }
+.nn-ed table { border-collapse: collapse; margin: 8px 0; width: 100%; }
+.nn-ed td, .nn-ed th { border: 1px solid var(--nn-lin); padding: 6px 8px; min-width: 60px; vertical-align: top; }
+.nn-ed hr { border: 0; border-top: 1px solid var(--nn-lin); margin: 10px 0; }
+.nn-ed a { color: var(--nn-cor); }
+.nn-ed blockquote { border-left: 3px solid var(--nn-cor); margin: 4px 0; padding-left: 10px; }
+/* barra de formatação (fica embaixo, como a do teclado do iPhone) */
+.nn-rodape { position: sticky; bottom: 0; z-index: 3; display: flex; flex-direction: column-reverse; margin: 0 -22px; }
+.nn-ferr { display: flex; align-items: center; gap: 4px; padding: 6px 14px calc(6px + env(safe-area-inset-bottom)); background: var(--nn-papel); border-top: 1px solid var(--nn-lin); }
+.nn-ferr button { display: inline-grid; place-items: center; min-width: 40px; height: 38px; border-radius: 9px; color: var(--nn-cor); background: none; }
+.nn-ferr button:hover, .nn-ferr button.on { background: var(--nn-lin); }
+.nn-aa-l { font-size: 17px; }
+.nn-aa { margin: 0 12px 6px; background: var(--nn-cel); border: 1px solid var(--nn-lin); border-radius: 14px; padding: 10px; box-shadow: 0 8px 30px rgba(0,0,0,.18); z-index: 3; order: 9; }
+.nn-aa-estilos { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 8px; }
+.nn-aa-estilos button { flex-shrink: 0; padding: 6px 12px; border-radius: 9px; background: var(--nn-bg); color: var(--nn-txt); white-space: nowrap; }
+.nn-st-h1 { font-weight: 800; font-size: 17px; }
+.nn-st-h2 { font-weight: 700; font-size: 15px; }
+.nn-st-h3 { font-weight: 700; font-size: 14px; }
+.nn-st-pre { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; }
+.nn-aa-linha { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.nn-aa-linha button { min-width: 40px; height: 38px; border-radius: 9px; background: var(--nn-bg); color: var(--nn-txt); font-size: 16px; display: inline-grid; place-items: center; }
+.nn-sep { width: 1px; height: 24px; background: var(--nn-lin); margin: 0 4px; }
+.nn-aa-tab { margin-top: 8px; color: var(--nn-sub); }
+.nn-aa-tab .lnk { color: var(--nn-cor); }
+/* celular: tela inteira, sem moldura */
+@media (max-width: 899px) {
+  .nn { border: 0; border-radius: 0; margin: -12px -14px 0; min-height: calc(100dvh - 60px); }
+  .nn-nota { padding: 6px 16px 0; }
+  .nn-rodape { margin: 0 -16px; }
+}
+
+/* Cronograma (o que fiz em cada dia) */
+.cr-filtros { margin-bottom: 10px; }
+.cr-filtros .seg { overflow-x: auto; flex-wrap: nowrap; max-width: 100%; }
+.cr-resumo { margin: 4px 2px 10px; color: var(--muted); }
+.cr-linha { list-style: none; margin: 0; padding: 0; position: relative; }
+.cr-linha::before { content: ""; position: absolute; left: 62px; top: 6px; bottom: 6px; width: 2px; background: var(--line); }
+.cr-linha li { display: flex; align-items: flex-start; gap: 10px; padding: 6px 0; position: relative; }
+.cr-h { width: 44px; flex-shrink: 0; text-align: right; font-size: 12px; color: var(--muted); padding-top: 3px; font-variant-numeric: tabular-nums; }
+.cr-ic { width: 22px; height: 22px; flex-shrink: 0; border-radius: 50%; display: grid; place-items: center; background: var(--c); color: #fff; position: relative; z-index: 1; }
+.cr-t { flex: 1; min-width: 0; font-size: 14px; line-height: 1.35; padding-top: 2px; }
+.cr-t small { display: block; color: var(--muted); font-size: 12px; }

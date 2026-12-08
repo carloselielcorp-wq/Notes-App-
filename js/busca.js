@@ -57,7 +57,7 @@ function collect(q) {
     ic: 'users', c: '#0EA5A4', sc: score(x.nome), run: () => go('extras', () => import('./screens/agenda.js').then((m) => m.abrirExtra(x.id)))
   })));
 
-  add('Notas', (s.notes || []).filter((n) => hit(n.title, n.body)).map((n) => ({
+  add('Notas', (s.notes || []).filter((n) => !n.apagada && hit(n.title, n.body)).map((n) => ({
     t: n.title.trim() || 'Sem título', m: plain(n.body).slice(0, 80) || 'Nota vazia',
     ic: 'note', c: '#0284C7', sc: score(n.title), run: () => go('notas/' + n.id)
   })));

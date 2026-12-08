@@ -26,6 +26,7 @@ import * as ia from './screens/assistente.js';
 import * as atas from './screens/atas.js';
 import * as checklist from './screens/checklist.js';
 import * as folgas from './screens/folgas.js';
+import * as cronograma from './screens/cronograma.js';
 
 const ROUTES = {
   inicio: dia.render, // a tela inicial é o Meu dia
@@ -49,7 +50,8 @@ const ROUTES = {
   assistente: ia.render,
   atas: atas.render,
   checklist: checklist.render,
-  folgas: folgas.render
+  folgas: folgas.render,
+  cronograma: cronograma.render
 };
 
 function route() {
@@ -75,14 +77,15 @@ function render() {
 }
 
 // Cor do ícone de cada tela na lista
-const COR = { inicio: '#E8A317', painel: '#6440E8', agenda: '#2F6BFF', todo: '#F97316', compras: '#2F8A4E', extras: '#0EA5A4', notas: '#0284C7', semanas: '#0EA5A4', assistente: '#A855F7', pessoas: '#EC4899', indicadores: '#16A34A', manutencao: '#F59E0B', documentos: '#6366F1', checklist: '#0D9488', folgas: '#E11D48', atas: '#7C3AED' };
+const COR = { inicio: '#E8A317', painel: '#6440E8', agenda: '#2F6BFF', todo: '#F97316', compras: '#2F8A4E', extras: '#0EA5A4', notas: '#0284C7', semanas: '#0EA5A4', assistente: '#A855F7', pessoas: '#EC4899', indicadores: '#16A34A', manutencao: '#F59E0B', documentos: '#6366F1', checklist: '#0D9488', folgas: '#E11D48', atas: '#7C3AED', cronograma: '#0891B2' };
 const PESSOAS = ['pessoas', 'passaporte', 'ape', 'feedbacks'];
 // Nome da tela no topo (celular)
-const TITULO = { inicio: 'Início', dia: 'Início', painel: 'Painel', agenda: 'Agenda', extras: 'Extras', todo: 'To Do', compras: 'Compras', notas: 'Notas', atas: 'Atas', pessoas: 'Pessoas', folgas: 'Folgas', semanas: 'Semanas', assistente: 'Assistente', indicadores: 'Indicadores', manutencao: 'Manutenção', checklist: 'Checklist', documentos: 'Documentos', tarefas: 'Configurações' };
+const TITULO = { inicio: 'Início', dia: 'Início', painel: 'Painel', agenda: 'Agenda', extras: 'Extras', todo: 'To Do', compras: 'Compras', notas: 'Notas', atas: 'Atas', pessoas: 'Pessoas', folgas: 'Folgas', semanas: 'Semanas', assistente: 'Assistente', indicadores: 'Indicadores', manutencao: 'Manutenção', checklist: 'Checklist', documentos: 'Documentos', tarefas: 'Configurações', cronograma: 'Cronograma' };
 // Navegação em lista (barra lateral no computador, menu ☰ no celular)
 // Itens do menu: [ícone, nome, contador]. "#Nome" é um título de seção.
 // A ordem é sua: clique e arraste os itens (fica salva em settings.ordemMenu).
-const MENU_PADRAO = ['inicio', 'painel', 'agenda', 'extras', 'todo', 'compras', 'notas', 'atas', 'pessoas', 'folgas', 'semanas', 'assistente', '#Operação', 'indicadores', 'manutencao', 'checklist', 'documentos'];
+// (Extras e Indicadores saíram do menu a pedido; as telas e os dados continuam no app.)
+const MENU_PADRAO = ['inicio', 'cronograma', 'painel', 'agenda', 'todo', 'compras', 'notas', 'atas', 'pessoas', 'folgas', 'semanas', 'assistente', '#Operação', 'manutencao', 'checklist', 'documentos'];
 function ordemMenu() {
   const salva = ((get().settings || {}).ordemMenu || []).filter((k) => MENU_PADRAO.includes(k));
   // itens novos entram logo depois do item que vem antes deles na ordem padrão
@@ -102,7 +105,7 @@ function navHTML(r, gaveta) {
     extras: ['clock', 'Extras', () => n(agendaX.extrasAPagar(), true)],
     todo: ['todo', 'To Do', () => (late ? n(late, true) : n(pend))],
     compras: ['cart', 'Compras', () => { const a = compras.comprasAbertas(); return n(a.length, a.some((c) => c.urg)); }],
-    notas: ['note', 'Notas', () => n(get().notes.length)],
+    notas: ['note', 'Notas', () => n(get().notes.filter((x) => !x.apagada).length)],
     pessoas: ['users', 'Pessoas', () => n(peoplePending(['pass', 'ape35', 'ape85']) + fbPending())],
     semanas: ['week', 'Semanas'],
     assistente: ['spark', 'Assistente'],
@@ -111,7 +114,8 @@ function navHTML(r, gaveta) {
     documentos: ['doc', 'Documentos', () => n(docsPendentes() + extPendentes(), true)],
     atas: ['clip', 'Atas', () => n(atas.perguntasAbertas())],
     checklist: ['checklist', 'Checklist', () => n(checklist.checklistsAbertos())],
-    folgas: ['sun', 'Folgas', () => n(folgas.pedidosPendentes())]
+    folgas: ['sun', 'Folgas', () => n(folgas.pedidosPendentes())],
+    cronograma: ['list', 'Cronograma']
   };
   const linhas = ordemMenu().map((k) => {
     if (k.startsWith('#')) return `<div class="sb-sec" data-menu="${k}">${k.slice(1)}</div>`;

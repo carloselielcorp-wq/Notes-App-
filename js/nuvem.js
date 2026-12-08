@@ -137,7 +137,7 @@ let adiandoDesde = 0;
 function digitando() {
   const a = document.activeElement;
   const escrevendo = document.getElementById('sheet-wrap')?.classList.contains('open') ||
-    (a && /^(INPUT|TEXTAREA)$/.test(a.tagName) && a.type !== 'file' && String(a.value || '').trim() !== '');
+    (a && /^(INPUT|TEXTAREA)$/.test(a.tagName) && a.type !== 'file' && String(a.value || '').trim() !== '') || (a && a.isContentEditable);
   if (!escrevendo) { adiandoDesde = 0; return false; }
   if (!adiandoDesde) adiandoDesde = Date.now();
   return Date.now() - adiandoDesde < 30000;
