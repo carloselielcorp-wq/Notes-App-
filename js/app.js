@@ -3,7 +3,7 @@ import { initPasta, aoMudarPasta, statusPasta } from './pasta.js';
 import { prepararComputador, iniciarComputador, aoMudarComputador, statusComputador, foiAtualizado } from './computador.js';
 import { setRefresh, setScreen, setDrawer, setChrome, openDrawer, closeDrawer, installEvents, renderSheet, openSheet, closeSheet, icon, toast } from './ui.js';
 import { initBusca, abrirBusca } from './busca.js';
-import { initBalao } from './balao.js';
+// (o botão flutuante do assistente saiu da tela; o Assistente continua no menu)
 import { iniciarNuvem, aoMudarNuvem, nuvemAtiva, statusNuvem } from './nuvem.js';
 import { fbPending, peoplePending, dayAlerts, yesterdaySummary, maintLate, extPendentes, docsPendentes } from './logic.js';
 import { today, longDate, esc } from './util.js';
@@ -279,7 +279,7 @@ async function boot() {
   installEvents();
   setChrome({ openMenu: () => { renderDrawer(); openDrawer(); }, alerts: showAlerts, tema: trocarTema });
   initBusca();
-  initBalao();
+
   setRefresh(render);
   // sem zoom de pinça no celular (o iPhone ignora user-scalable=no): comporta-se como app
   if (matchMedia('(pointer: coarse)').matches) ['gesturestart', 'gesturechange'].forEach((ev) => document.addEventListener(ev, (e) => e.preventDefault(), { passive: false }));
