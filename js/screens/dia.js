@@ -1,6 +1,7 @@
 // Meu dia: as pendências de cada dia, com navegação entre os dias (‹ Hoje ›),
 // sugestões para o dia seguinte e o botão "Encerrar o dia", que calcula o percentual feito
 // e pergunta o que fazer com o que ficou pendente (amanhã, outra data ou janela da semana).
+import { nomeMenu } from './perfil.js';
 import { get, update, LOJAS } from '../store.js';
 import { perguntasParaSugerir, colocarPerguntaNoDia } from './atas.js';
 import { header, icon, refresh, bar, pctColor, openSheet, closeSheet, renderSheet, toast, tabs, toastAcao, destacar, aoDeslizar } from '../ui.js';
@@ -330,7 +331,7 @@ export function render() {
   };
   const blocosDir = { fim: encerrar, ativ: ativCard, sug: sugCard, hist: histCard };
   return {
-    html: `${header(saud() + (s.user.name ? ', ' + s.user.name.split(' ')[0] : ''), '').replace('class="top"', 'class="top dia-cab"')}
+    html: `${header(saud() + ((s.settings || {}).semSaudacao ? '' : ', ' + nomeMenu().split(' ')[0]), '').replace('class="top"', 'class="top dia-cab"')}
       <div class="dia-linha">
         <div class="dia-q"><span class="dia-rot">${rotulo(D) || (D < t ? 'Passado' : 'Próximo')}</span><b class="dia-data">${esc(dataLonga(D))}</b></div>
         <nav class="dia-semana" aria-label="Escolher o dia">

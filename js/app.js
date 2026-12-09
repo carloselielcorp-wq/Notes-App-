@@ -28,11 +28,13 @@ import * as folgas from './screens/folgas.js';
 import * as cronograma from './screens/cronograma.js';
 import * as painelRk from './screens/painel.js';
 import * as avisosTela from './screens/avisos.js';
+import * as perfil from './screens/perfil.js';
 
 const ROUTES = {
   inicio: dia.render, // a tela inicial é o Meu dia
   painel: painelRk.render, // ranking de 0 a 100 da semana / mês
   avisos: avisosTela.render,
+  perfil: perfil.render,
   todo: todo.render,
   notas: notas.render,
   dia: dia.render,
@@ -70,17 +72,17 @@ function render() {
   document.body.classList.toggle('wide', WIDE.includes(r.name));
   renderRail(r.name);
   renderTopRight();
-  document.getElementById('tb-titulo').textContent = TITULO[r.name] || TITULO[PESSOAS.includes(r.name) ? 'pessoas' : 'inicio'] || '';
+  document.getElementById('tb-titulo').textContent = (r.name === 'perfil' ? perfil.nomeMenu() : '') || TITULO[r.name] || TITULO[PESSOAS.includes(r.name) ? 'pessoas' : 'inicio'] || '';
   setScreen(out.html, { ...out.on, openMenu: () => { renderDrawer(); openDrawer(); } });
   if (key !== lastRoute) { window.scrollTo(0, 0); lastRoute = key; if (out.after) out.after(); }
   renderSheet();
 }
 
 // Cor do ícone de cada tela na lista
-const COR = { inicio: '#E8A317', painel: '#6440E8', agenda: '#2F6BFF', todo: '#F97316', compras: '#2F8A4E', extras: '#0EA5A4', notas: '#0284C7', semanas: '#0EA5A4', pessoas: '#EC4899', manutencao: '#F59E0B', documentos: '#6366F1', checklist: '#0D9488', folgas: '#E11D48', atas: '#7C3AED', cronograma: '#0891B2', avisos: '#EF4444' };
+const COR = { inicio: '#E8A317', painel: '#6440E8', agenda: '#2F6BFF', todo: '#F97316', compras: '#2F8A4E', extras: '#0EA5A4', notas: '#0284C7', semanas: '#0EA5A4', pessoas: '#EC4899', manutencao: '#F59E0B', documentos: '#6366F1', checklist: '#0D9488', folgas: '#E11D48', atas: '#7C3AED', cronograma: '#0891B2', avisos: '#EF4444', perfil: '#64748B' };
 const PESSOAS = ['pessoas', 'passaporte', 'ape', 'feedbacks'];
 // Nome da tela no topo (celular)
-const TITULO = { inicio: 'Início', dia: 'Início', painel: 'Painel', agenda: 'Agenda', extras: 'Extras', todo: 'To Do', compras: 'Compras', notas: 'Notas', atas: 'Atas', pessoas: 'Pessoas', folgas: 'Folgas', semanas: 'Semanas', manutencao: 'Manutenção', checklist: 'Checklist', documentos: 'Documentos', tarefas: 'Configurações', cronograma: 'Cronograma', avisos: 'Avisos' };
+const TITULO = { inicio: 'Início', dia: 'Início', painel: 'Painel', agenda: 'Agenda', extras: 'Extras', todo: 'To Do', compras: 'Compras', notas: 'Notas', atas: 'Atas', pessoas: 'Pessoas', folgas: 'Folgas', semanas: 'Semanas', manutencao: 'Manutenção', checklist: 'Checklist', documentos: 'Documentos', tarefas: 'Configurações', cronograma: 'Cronograma', avisos: 'Avisos', perfil: 'Perfil' };
 // Navegação em lista (barra lateral no computador, menu ☰ no celular)
 // Itens do menu: [ícone, nome, contador]. "#Nome" é um título de seção.
 // A ordem é sua: clique e arraste os itens (fica salva em settings.ordemMenu).
@@ -93,6 +95,8 @@ function ordemMenu() {
   MENU_PADRAO.forEach((k, i) => { if (out.includes(k)) return; const antes = MENU_PADRAO.slice(0, i).reverse().find((x) => out.includes(x)); out.splice(antes ? out.indexOf(antes) + 1 : 0, 0, k); });
   return out;
 }
+// perfil (com o nome do usuário) no topo do menu, logo abaixo do nome do app
+const perfilItem = (r) => `<a class="sb-item sb-perfil ${r === 'perfil' ? 'on' : ''}" href="#/perfil" data-a="nav" draggable="false" style="--ic:${COR.perfil}" ${r === 'perfil' ? 'aria-current="page"' : ''}>${perfil.avatar('sb-av')}<span class="grow sb-pf-tx"><b>${esc(perfil.nomeMenu())}</b><small>${esc(get().user.cargo || 'Perfil e preferências')}</small></span>${icon('next', 14)}</a>`;
 function navHTML(r, gaveta) {
   const n = (v, warn) => (v ? `<span class="sb-n ${warn ? 'warn' : ''}">${v > 99 ? '99+' : v}</span>` : '');
   const it = (name, ic, label, right = '', arrasta = true) => `<a class="sb-item ${r === name || (name === 'pessoas' && PESSOAS.includes(r)) || (name === 'inicio' && r === 'dia') ? 'on' : ''}" href="#/${name}" data-a="nav" ${arrasta ? `data-menu="${name}"` : ''} draggable="false" style="--ic:${COR[name] || 'var(--dim)'}" ${r === name ? 'aria-current="page"' : ''}>${icon(ic, 16)}<span class="grow">${label}</span>${right}</a>`;
@@ -123,6 +127,7 @@ function navHTML(r, gaveta) {
   }).join('');
   return `
     <a class="sb-head" href="#/inicio" data-a="nav"><img src="icons/icon-192.png" alt=""><span>Notes App</span></a>
+    <div class="sb-perfil-w">${perfilItem(r)}</div>
     <button class="sb-busca" data-a="buscar">${icon('search', 16)}<span class="grow">Pesquisar</span>${gaveta ? '' : '<kbd>Ctrl K</kbd>'}</button>
     <div class="sb-scroll" title="">${linhas}</div>
     ${gaveta ? '<div class="sb-dica">Segure um item e arraste para mudar a ordem</div>' : ''}
@@ -263,7 +268,7 @@ function renderDrawer() {
 
 function avisos() {
   const s = get();
-  if (s.settings.lastAviso === today()) return;
+  if (s.settings.lastAviso === today() || s.settings.semAvisoAoAbrir) return;
   const list = dayAlerts();
   const y = yesterdaySummary();
   update((st) => { st.settings.lastAviso = today(); });
