@@ -222,11 +222,16 @@ export function render() {
       <section class="card"><div class="card-h"><span class="t">↻ Recorrentes</span><button class="pill" data-a="recNova">${icon('plus', 13)} Nova</button></div>
         <div class="tlist">${recs.map(recRow).join('') || '<div class="tiny">Nenhuma ainda. Ex.: pistache todo dia 1, copos toda segunda.</div>'}</div>
         <div class="tiny mt8">Entram sozinhas em A comprar na data marcada.</div></section>
-      </div>`,
+      </div>
+      <button class="fab" data-a="novaCompra" aria-label="Nova compra">${icon('plus', 24)}<span class="fab-l">Nova compra</span></button>`,
     on: {
       loja: (d) => { ui.loja = d.v; if (d.v !== 'Todos') ui.lojaNova = d.v; refresh(); },
       aba: (d) => { ui.aba = d.v; refresh(); },
       lojaNova: (d) => { ui.lojaNova = d.v; refresh(); setTimeout(() => document.getElementById('compra-nova')?.focus(), 20); },
+      novaCompra: () => {
+        const foca = () => { const i = document.getElementById('compra-nova'); if (!i) return; i.scrollIntoView({ block: 'center', behavior: 'smooth' }); i.focus(); };
+        if (ui.aba !== 'comprar') { ui.aba = 'comprar'; refresh(); setTimeout(foca, 30); } else foca();
+      },
       addBtn: () => { const i = document.getElementById('compra-nova'); if (!i) return; if (!i.value.trim()) { i.focus(); toast('Escreva o item no campo'); return; } i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); },
       add: (v) => {
         if (!String(v || '').trim()) return;
