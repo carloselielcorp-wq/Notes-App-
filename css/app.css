@@ -1611,3 +1611,21 @@ body.janela-propria.j-max .jb { display: none; }
 .pf-bicho { aspect-ratio: 1; border-radius: 50%; font-size: 22px; line-height: 1; display: grid; place-items: center; border: 2px solid transparent; transition: transform .12s, box-shadow .12s; }
 .pf-bicho:hover { transform: scale(1.08); }
 .pf-bicho.on { border-color: var(--card); box-shadow: 0 0 0 2px var(--accent); }
+
+/* ---------- Prioridades dos dias ---------- */
+.pr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; align-items: start; }
+.pr-grid .card { margin: 0; }
+.pr-dia { border-top: 3px solid color-mix(in srgb, #D946EF 35%, var(--line)); }
+.pr-dia.hoje { border-top-color: #D946EF; box-shadow: 0 0 0 1px color-mix(in srgb, #D946EF 25%, transparent); }
+.pr-cab { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; padding-bottom: 8px; margin-bottom: 4px; border-bottom: 1px solid var(--line); }
+.pr-nome { font-weight: 700; font-size: 15px; }
+.pr-hoje { font-size: 11px; font-weight: 650; color: #fff; background: #D946EF; border-radius: 999px; padding: 1px 8px; }
+.pr-tema { flex-basis: 100%; border: 0; background: transparent; box-shadow: none; padding: 0; min-height: 22px; font-size: 12.5px; font-style: italic; color: color-mix(in srgb, #D946EF 70%, var(--text)); }
+.pr-tema::placeholder { color: var(--dim); font-style: italic; opacity: .7; }
+.pr-tema:focus, .pr-t:focus { box-shadow: none; outline: none; }
+.pr-n { width: 18px; height: 18px; flex-shrink: 0; border-radius: 50%; display: grid; place-items: center; font-size: 10.5px; font-weight: 700; color: var(--dim); background: var(--hover); }
+.pr-it .pr-t { flex: 1; min-width: 0; border: 0; background: transparent; box-shadow: none; padding: 3px 0; min-height: 26px; font-size: 13px; font-weight: 500; color: var(--text); }
+.pr-b { width: 24px; height: 24px; opacity: 0; transition: opacity .12s; color: var(--dim); }
+.pr-b[data-a="subir"] svg { transform: rotate(180deg); }
+.pr-it:hover .pr-b, .pr-it:focus-within .pr-b { opacity: 1; }
+@media (pointer: coarse) { .pr-b { opacity: .6; } }
