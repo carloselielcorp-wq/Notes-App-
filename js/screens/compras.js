@@ -184,7 +184,8 @@ export function render() {
   // lista simples: urgentes primeiro, depois pelo prazo e pelo nome
   const agrupar = (xs) => (xs.length ? `<div class="tlist">${xs.slice().sort(ordem).map(linha).join('')}</div>` : '');
 
-  const addRow = ui.aba === 'comprar' ? `<div class="tlist"><label class="tl tl-add">${icon('plus', 16)}<input id="compra-nova" data-enter="add" placeholder="Adicionar item · ex.: 10 kg de pistache, 2 cx copo 300ml urgente" autocomplete="off" maxlength="140" aria-label="Adicionar item"></label></div>
+  const addRow = ui.aba === 'comprar' ? `<div class="cp-add"><label class="cp-add-l" for="compra-nova">${icon('plus', 15)} Novo item para comprar</label>
+      <div class="cp-add-c"><input id="compra-nova" data-enter="add" placeholder="Digite aqui · ex.: 10 kg de pistache, 2 cx copo 300ml urgente" autocomplete="off" maxlength="140"><button class="btn primary" data-a="addBtn">Adicionar</button></div></div>
       ${ui.loja === 'Todos' ? `<div class="row compra-loja"><span class="tiny">Para a loja:</span>${lojaEscolha(LOJAS, ui.lojaNova, 'lojaNova')}</div>` : ''}` : '';
   if (ui.aba !== 'recebido') ui.aba = 'comprar';
   const vazio = { comprar: 'Nada para comprar. Adicione itens acima.', recebido: 'Nada recebido neste mês.' }[ui.aba];
@@ -226,6 +227,7 @@ export function render() {
       loja: (d) => { ui.loja = d.v; if (d.v !== 'Todos') ui.lojaNova = d.v; refresh(); },
       aba: (d) => { ui.aba = d.v; refresh(); },
       lojaNova: (d) => { ui.lojaNova = d.v; refresh(); setTimeout(() => document.getElementById('compra-nova')?.focus(), 20); },
+      addBtn: () => { const i = document.getElementById('compra-nova'); if (!i) return; if (!i.value.trim()) { i.focus(); toast('Escreva o item no campo'); return; } i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); },
       add: (v) => {
         if (!String(v || '').trim()) return;
         const d = lerItem(v);
