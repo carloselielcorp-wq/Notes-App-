@@ -53,3 +53,12 @@ export function render() {
 
 // para o Início / avisos: as prioridades de hoje
 export const prioridadesHoje = () => dias(get())[dow(today())];
+export const prioridadesDe = (d) => dias(get())[dow(d)];
+// faixa do Início com as prioridades do dia que está aberto (some se o dia não tiver nada)
+export function faixaPrioridades(d, rotulo) {
+  const p = prioridadesDe(d);
+  if (!p.tema && !p.itens.length) return '';
+  return `<a class="pr-faixa" href="#/prioridades" title="Editar as prioridades dos dias">
+      <div class="pr-fx-cab">${icon('flag', 14)}<b>Prioridades ${esc(rotulo)}</b>${p.tema ? `<span class="pr-fx-tema">${esc(p.tema)}</span>` : ''}</div>
+      ${p.itens.length ? `<ol class="pr-fx-l">${p.itens.map((x) => `<li>${esc(x.t)}</li>`).join('')}</ol>` : ''}</a>`;
+}
