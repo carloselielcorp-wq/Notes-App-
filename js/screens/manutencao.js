@@ -109,7 +109,7 @@ export function render() {
     const etapa = ETAPAS.find((e) => e[0] === ui.tab);
     body = `<nav class="fluxo" aria-label="Etapas da manutenção">${passo(ETAPAS[0])}<i aria-hidden="true">→</i>${passo(ETAPAS[1])}<span class="fx-sep" aria-hidden="true"></span>${passo(ETAPAS[2])}</nav>
       <div class="fx-dica">${esc(etapa[3])}</div>
-      <section class="card">${porLoja(por[ui.tab], { open: 'Nada aberto nesta loja.', wait: 'Nada aguardando nesta loja.', done: 'Nada concluído neste mês.' }[ui.tab], ui.tab === 'open')}</section>`;
+      <section class="card">${porLoja(por[ui.tab], { open: 'Nada aberto nesta loja.', wait: 'Nada aguardando nesta loja.', done: 'Nada concluído neste mês.' }[ui.tab], true)}</section>`;
   } else if (mk > cur) {
     const plan = s.maint.filter((m) => naLoja(m) && ((m.state === 'open' && mesDe(m) === mk) || mesNovo(m) === mk)).sort((a, b) => effDue(a).localeCompare(effDue(b)));
     const vindas = plan.filter((m) => m.state === 'wait').length;
@@ -126,7 +126,8 @@ export function render() {
   return {
     html: `${header('Manutenção', totPend ? totPend + (totPend === 1 ? ' pendente' : ' pendentes') + ' · prazos por loja' : 'Prazos, pendências e histórico por loja')}
       ${lojaTabs(LOJAS, ui.loja, pend, 'loja')}
-      ${nav}${mk > cur ? '' : indCard}${body}`,
+      ${nav}${mk > cur ? '' : indCard}${body}
+      ${mk < cur ? '' : `<button class="fab" data-a="new" aria-label="Nova manutenção">${icon('plus', 24)}<span class="fab-l">Nova manutenção</span></button>`}`,
     on: {
       loja: (d) => { ui.loja = d.v; refresh(); },
       prev: () => { ui.month = addMonths(ui.month, -1); refresh(); },
