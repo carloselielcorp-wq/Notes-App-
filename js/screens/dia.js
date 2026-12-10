@@ -2,7 +2,6 @@
 // sugestões para o dia seguinte e o botão "Encerrar o dia", que calcula o percentual feito
 // e pergunta o que fazer com o que ficou pendente (amanhã, outra data ou janela da semana).
 import { nomeMenu } from './perfil.js';
-import { faixaPrioridades } from './prioridades.js';
 import { get, update, LOJAS } from '../store.js';
 import { perguntasParaSugerir, colocarPerguntaNoDia } from './atas.js';
 import { header, icon, refresh, bar, pctColor, openSheet, closeSheet, renderSheet, toast, tabs, toastAcao, destacar, aoDeslizar } from '../ui.js';
@@ -346,7 +345,6 @@ export function render() {
         <div class="dia-barra">${bar(pctBar ?? 0, pctBar === null ? 'var(--line)' : pctColor(pctBar), 6)}</div>
         <span>${esc(pctTxt)}</span>
       </button>
-      ${faixaPrioridades(D, D === t ? 'de hoje' : 'de ' + DOW_FULL[dow(D)])}
       ${compromissos}
       <div class="dia-grid">
         <div class="dia-col" data-col="esq">${coluna(blocosEsq, "esq", s)}</div>

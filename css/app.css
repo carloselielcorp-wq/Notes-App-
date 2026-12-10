@@ -1629,13 +1629,9 @@ body.janela-propria.j-max .jb { display: none; }
 .pr-b[data-a="subir"] svg { transform: rotate(180deg); }
 .pr-it:hover .pr-b, .pr-it:focus-within .pr-b { opacity: 1; }
 @media (pointer: coarse) { .pr-b { opacity: .6; } }
-.pr-faixa { display: block; margin: 0 0 12px; padding: 10px 14px; border-radius: 12px; background: color-mix(in srgb, #D946EF 7%, var(--card)); border: 1px solid color-mix(in srgb, #D946EF 22%, var(--line)); color: var(--text); text-decoration: none; transition: border-color .12s; }
-.pr-faixa:hover { border-color: color-mix(in srgb, #D946EF 50%, var(--line)); }
-.pr-fx-cab { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; font-size: 13px; }
-.pr-fx-cab svg { color: #D946EF; flex-shrink: 0; }
-.pr-fx-tema { font-size: 12.5px; font-style: italic; color: color-mix(in srgb, #D946EF 70%, var(--text)); }
-.pr-fx-tema::before { content: '· '; color: var(--dim); font-style: normal; }
-.pr-fx-l { margin: 6px 0 0; padding-left: 22px; display: flex; flex-wrap: wrap; gap: 2px 22px; font-size: 13px; }
-.pr-fx-l li { padding-left: 2px; }
-.pr-fx-l li::marker { color: #D946EF; font-weight: 700; font-size: 12px; }
-@media (max-width: 700px) { .pr-fx-l { display: block; } .pr-fx-l li { margin: 2px 0; } }
+.pr-tudo { margin-left: auto; color: #D946EF; }
+.pr-rot { flex-shrink: 0; display: inline-flex; align-items: center; gap: 3px; font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 999px; color: var(--dim); border: 1px solid var(--line); background: transparent; opacity: 0; transition: opacity .12s, color .12s, border-color .12s; }
+.pr-rot:hover { color: #D946EF; border-color: color-mix(in srgb, #D946EF 45%, var(--line)); }
+.pr-rot.on { opacity: .75; border-color: transparent; color: var(--green, #2F8A4E); cursor: default; }
+.pr-it:hover .pr-rot, .pr-it:focus-within .pr-rot { opacity: 1; }
+@media (pointer: coarse) { .pr-rot { opacity: .8; } }
