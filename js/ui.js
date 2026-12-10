@@ -108,12 +108,14 @@ export function abrirMenu(x, y, itens) {
   ctxEl = document.createElement('div');
   ctxEl.id = 'ctx';
   ctxEl.setAttribute('role', 'menu');
-  ctxEl.innerHTML = itens.map((it, i) => (it === '-' ? '<hr>' : `<button type="button" role="menuitem" data-i="${i}" class="${it.perigo ? 'perigo' : ''}">${it.icone ? icon(it.icone, 15) : '<i></i>'}<span>${esc(it.label)}</span></button>`)).join('');
+  // item { titulo, cores: [{ cor | texto, label, on, fn }] }: uma linha de bolinhas (ex.: prioridade por cor)
+  const linhaCores = (it, i) => `<div class="ctx-cores">${it.titulo ? `<span>${esc(it.titulo)}</span>` : ''}${it.cores.map((c, k) => `<button type="button" role="menuitemradio" aria-checked="${!!c.on}" data-i="${i}" data-c="${k}" class="${c.on ? 'on' : ''} ${c.texto ? 'txt' : ''}" ${c.cor ? `style="--c:${c.cor}"` : ''} title="${esc(c.label)}" aria-label="${esc(c.label)}">${c.texto ? esc(c.texto) : ''}</button>`).join('')}</div>`;
+  ctxEl.innerHTML = itens.map((it, i) => (it === '-' ? '<hr>' : it.cores ? linhaCores(it, i) : `<button type="button" role="menuitem" data-i="${i}" class="${it.perigo ? 'perigo' : ''}">${it.icone ? icon(it.icone, 15) : '<i></i>'}<span>${esc(it.label)}</span></button>`)).join('');
   document.body.appendChild(ctxEl);
   const r = ctxEl.getBoundingClientRect();
   ctxEl.style.left = Math.max(8, Math.min(x, innerWidth - r.width - 8)) + 'px';
   ctxEl.style.top = Math.max(8, Math.min(y, innerHeight - r.height - 8)) + 'px';
-  ctxEl.addEventListener('click', (e) => { const b = e.target.closest('[data-i]'); if (!b) return; const it = itens[Number(b.dataset.i)]; fecharMenu(); it.fn(); });
+  ctxEl.addEventListener('click', (e) => { const b = e.target.closest('[data-i]'); if (!b) return; const it = itens[Number(b.dataset.i)]; const fn = b.dataset.c != null ? it.cores[Number(b.dataset.c)].fn : it.fn; fecharMenu(); fn(); });
   ctxEl.addEventListener('keydown', (e) => {
     const bs = [...ctxEl.querySelectorAll('button')]; const i = bs.indexOf(document.activeElement);
     if (e.key === 'ArrowDown') { e.preventDefault(); bs[(i + 1) % bs.length].focus(); }

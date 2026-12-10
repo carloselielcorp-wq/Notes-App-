@@ -51,6 +51,10 @@ export function novoPrazo(id) {
     }
   }));
 }
+function mudarPrioridade(id, p) {
+  update((s2) => { const t = s2.todos.find((y) => y.id === id); if (t) { t.p = p; if (p && p !== 'urgente') t.urgent = false; } });
+  toast(p ? 'Prioridade: ' + PRIO[p].name : 'A IA decide a prioridade');
+}
 export function menuTarefa(alvo) {
   const row = alvo.closest('[data-todo]');
   if (!row) return null;
@@ -62,6 +66,10 @@ export function menuTarefa(alvo) {
     { label: 'Abrir / editar', icone: 'pencil', fn: () => openTask(id) },
     { label: x.done ? 'Desmarcar (volta para a lista)' : 'Concluir', icone: 'check', fn: () => toggleTodo(id) },
     ...(x.done ? [] : ['-',
+      { titulo: 'Prioridade', cores: [
+        ...Object.entries(PRIO).map(([k, v]) => ({ cor: v.color, label: v.name, on: todoLevel(x) === k, fn: () => mudarPrioridade(id, k) })),
+        ...(x.p ? [{ texto: 'IA', label: 'Deixar a IA decidir', fn: () => mudarPrioridade(id, null) }] : [])] },
+      '-',
       { label: 'Fazer hoje', icone: 'sun', fn: () => moverData(id, t, 'Para hoje') },
       { label: 'Fazer amanhã', icone: 'next', fn: () => moverData(id, addDays(t, 1), 'Para amanhã') },
       { label: 'Novo prazo…', icone: 'clock', fn: () => novoPrazo(id) },
