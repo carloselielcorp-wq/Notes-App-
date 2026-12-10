@@ -1,7 +1,7 @@
 // Agenda em estilo calendário: visões Dia, Semana e Mês, mini calendário e filtros.
 import { get, update, LOJAS } from '../store.js';
 import { header, icon, chips, refresh, openSheet, closeSheet, renderSheet, toast, lojaEscolha, comDesfazer, bar, aoDeslizar } from '../ui.js';
-import { occurrences } from '../logic.js';
+import { occurrences, toggleTodo } from '../logic.js';
 import { today, br, esc, monthKey, addMonths, monthName, monthLen, dow, addDays, uid, longDate, weekStart, DOW_SHORT, DOW_FULL, nowTime, fmtNum, norm } from '../util.js';
 import { openTask } from './tasksheet.js';
 import { programarAviso } from './avisos.js';
@@ -34,16 +34,30 @@ export function eventsBetween(a, b) {
   for (const e of s.agenda) {
     const fim = e.ate && e.ate > e.date ? e.ate : e.date;
     if (fim < a || e.date > b) continue;
-    for (let d = e.date < a ? a : e.date, n = 0; d <= fim && d <= b && n < 400; d = addDays(d, 1), n++) out.push({ ...e, date: d, type: TYPES[e.type] ? e.type : 'compromisso', src: 'agenda' });
+    for (let d = e.date < a ? a : e.date, n = 0; d <= fim && d <= b && n < 400; d = addDays(d, 1), n++) out.push({ ...e, date: d, type: TYPES[e.type] ? e.type : 'compromisso', src: 'agenda', done: (e.ok || []).includes(d) });
   }
   for (const t of s.todos) if (t.date && t.time && t.date >= a && t.date <= b) out.push({ id: t.id, title: t.title, date: t.date, time: t.time, end: fromMin(Math.min(toMin(t.time) + 30, 1439)), type: 'tarefa', loja: t.loja, src: 'todo', done: t.done });
   for (const o of occurrences(a, b)) if (o.r.cal) out.push({ id: o.key, title: o.r.t, date: o.due, time: '', type: 'recorrente', src: 'rec', done: o.done });
   // eventos cadastrados na aba Eventos também aparecem no calendário
-  for (const ev of s.eventos || []) if (ev.data >= a && ev.data <= b) out.push({ id: ev.id, title: ev.nome + (ev.pessoas ? ' · ' + ev.pessoas + ' pessoas' : ''), date: ev.data, time: ev.hora || '', end: ev.fim || '', type: 'evento', loja: ev.loja, src: 'eventos', done: false });
+  for (const ev of s.eventos || []) if (ev.data >= a && ev.data <= b) out.push({ id: ev.id, title: ev.nome + (ev.pessoas ? ' · ' + ev.pessoas + ' pessoas' : ''), date: ev.data, time: ev.hora || '', end: ev.fim || '', type: 'evento', loja: ev.loja, src: 'eventos', done: !!ev.ok });
   // extras (diárias) também, menos os descartados
   for (const x of s.extras || []) if (x.status !== 'descartado') for (const d of diasDe(x)) if (d.data >= a && d.data <= b) out.push({ id: x.id, title: 'Extra · ' + x.nome, date: d.data, time: d.inicio || '', end: d.fim || '', type: 'extra', loja: x.loja, src: 'extras', done: false });
   return out.sort((x, y) => (x.date + (x.time || '99')).localeCompare(y.date + (y.time || '99')));
 }
+
+// Confirmar que aconteceu: compromissos (por dia, para os de vários dias), eventos e tarefas com horário
+export const podeConfirmar = (e) => e.src === 'agenda' || e.src === 'eventos' || e.src === 'todo';
+export function confirmarAconteceu(src, id, d) {
+  let feito = false;
+  if (src === 'todo') { const x = get().todos.find((y) => y.id === id); if (x) { feito = !x.done; toggleTodo(id); } }
+  else update((st) => {
+    if (src === 'agenda') { const x = st.agenda.find((y) => y.id === id); if (!x) return; const l = x.ok || []; feito = !l.includes(d); x.ok = feito ? [...l, d] : l.filter((z) => z !== d); }
+    else if (src === 'eventos') { const x = (st.eventos || []).find((y) => y.id === id); if (!x) return; feito = !x.ok; x.ok = feito; }
+  });
+  toast(feito ? '✓ Confirmado: aconteceu' : 'Desmarcado');
+}
+// bolinha de confirmar ao lado do compromisso (nas listas); a linha em si continua abrindo o compromisso
+export const ckEvento = (e) => (podeConfirmar(e) ? `<button class="ev-ck ${e.done ? 'on' : ''} ${!e.done && e.date < today() ? 'pend' : ''}" data-a="evOk" data-id="${e.id}" data-src="${e.src}" data-d="${e.date}" aria-pressed="${!!e.done}" aria-label="${e.done ? 'Desmarcar: não aconteceu' : 'Confirmar que aconteceu'}" title="${e.done ? 'Aconteceu ✓ (clique para desmarcar)' : 'Confirmar que aconteceu'}">${e.done ? icon('check', 12, 'stroke-width="3"') : ''}</button>` : '<span class="ev-ck-vazio"></span>');
 
 const visible = (list) => list.filter((e) => !ui.hidden.has(e.type));
 
@@ -118,10 +132,10 @@ function painelDia() {
   const d = ui.sel, t = today();
   const evs = visible(eventsBetween(d, d));
   const semHora = evs.filter((e) => !e.time), comHora = evs.filter((e) => e.time);
-  const linha = (e) => `<button class="ag-it ${e.done ? 'done' : ''}" data-a="open" data-id="${e.id}" data-src="${e.src}">
+  const linha = (e) => `<div class="ev-row">${ckEvento(e)}<button class="ag-it ${e.done ? 'done' : ''}" data-a="open" data-id="${e.id}" data-src="${e.src}">
       <span class="ag-h">${e.time ? `<b>${esc(e.time)}</b>${e.end ? `<small>até ${esc(e.end)}</small>` : ''}` : '<b>Dia todo</b>'}</span>
       <i style="background:${TYPES[e.type][1]}"></i>
-      <span class="grow"><b>${esc(e.title)}</b><small>${esc([TYPES[e.type][0], e.loja].filter(Boolean).join(' · '))}</small></span></button>`;
+      <span class="grow"><b>${esc(e.title)}</b><small>${esc([TYPES[e.type][0], e.loja].filter(Boolean).join(' · '))}</small></span></button></div>`;
   return `<section class="card ag-dia"><div class="card-h"><span class="t">${d === t ? 'Hoje · ' : ''}${esc(longDate(d))}</span>${evs.length ? `<span class="cnt">${evs.length}</span>` : ''}
       <button class="pill" data-a="newDia">${icon('plus', 13)} Novo neste dia</button><button class="pill" data-a="verDia">Ver na grade de horários</button></div>
     ${evs.length ? `<div class="ag-lista">${semHora.map(linha).join('')}${comHora.map(linha).join('')}</div>` : '<div class="empty">Nada marcado neste dia. Use “Novo neste dia” para marcar algo.</div>'}</section>`;
@@ -216,6 +230,7 @@ export function render() {
         const m = Math.max(H0 * 60, Math.min(23 * 60, H0 * 60 + Math.floor((y / HH) * 2) * 30));
         openEvent(null, d.d, fromMin(m));
       },
+      evOk: (d) => confirmarAconteceu(d.src, d.id, d.d),
       // botão direito no calendário: num compromisso, abrir/duplicar/mover/excluir; num dia, criar algo nele
       menu: (alvo) => {
         const ev = alvo.closest('[data-a="open"][data-src]');
@@ -223,6 +238,9 @@ export function render() {
           const { id, src } = ev.dataset;
           const abrir = () => (src === 'agenda' ? openEvent(id) : src === 'eventos' ? abrirFesta(id) : src === 'extras' ? abrirExtra(id) : src === 'todo' ? openTask(id) : toast('Tarefa recorrente: marque como feita no Início.'));
           const itens = [{ label: 'Abrir / editar', icone: 'pencil', fn: abrir }];
+          const dEv = ev.closest('.ev-row')?.querySelector('.ev-ck')?.dataset.d || ev.closest('[data-d]')?.dataset.d || '';
+          const oc = dEv && eventsBetween(dEv, dEv).find((x) => x.id === id && x.src === src);
+          if (oc && podeConfirmar(oc)) itens.push({ label: oc.done ? 'Desmarcar (não aconteceu)' : 'Confirmar que aconteceu', icone: 'check', fn: () => confirmarAconteceu(src, id, dEv) });
           if (src === 'agenda') {
             const e = (get().agenda || []).find((x) => x.id === id);
             if (e) itens.push(
@@ -286,10 +304,10 @@ function ioMes() {
 function ioLista() {
   const d = ui.sel, t = today();
   const evs = visible(eventsBetween(d, d));
-  const linha = (e) => `<button class="io-ev ${e.done ? 'done' : ''}" data-a="open" data-id="${e.id}" data-src="${e.src}">
+  const linha = (e) => `<div class="ev-row io">${ckEvento(e)}<button class="io-ev ${e.done ? 'done' : ''}" data-a="open" data-id="${e.id}" data-src="${e.src}">
       <i style="background:${TYPES[e.type][1]}"></i>
       <span class="grow"><b>${esc(e.title)}</b><small>${esc([TYPES[e.type][0], e.loja].filter(Boolean).join(' · '))}</small></span>
-      <span class="io-h">${e.time ? `${esc(e.time)}${e.end ? `<small>${esc(e.end)}</small>` : ''}` : '<small>dia todo</small>'}</span></button>`;
+      <span class="io-h">${e.time ? `${esc(e.time)}${e.end ? `<small>${esc(e.end)}</small>` : ''}` : '<small>dia todo</small>'}</span></button></div>`;
   const semHora = evs.filter((e) => !e.time), comHora = evs.filter((e) => e.time);
   return `<div class="io-lista"><div class="io-lista-t">${d === t ? 'Hoje · ' : ''}${esc(longDate(d))}</div>
     ${evs.length ? semHora.concat(comHora).map(linha).join('') : '<div class="io-nada">Nenhum evento</div>'}</div>`;

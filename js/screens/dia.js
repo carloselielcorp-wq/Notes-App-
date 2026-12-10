@@ -10,7 +10,7 @@ import { PRIO, classify, nextColor } from '../ai.js';
 import { today, addDays, weekStart, longDate, br, esc, uid, norm, diffDays, monthKey, monthLen, dow, DOW_SHORT, DOW_FULL, monthName, nowTime } from '../util.js';
 import { todoRow, sortTodos, menuTarefa } from './todo.js';
 import { openTask } from './tasksheet.js';
-import { eventsBetween, TYPES, openEvent, abrirFesta } from './agenda.js';
+import { eventsBetween, TYPES, openEvent, abrirFesta, ckEvento, confirmarAconteceu } from './agenda.js';
 
 const ui = { dia: null, sug: [], rec: 'daily', feitas: false, lojasSel: [] };
 const celular = () => matchMedia('(max-width: 620px)').matches;
@@ -232,11 +232,11 @@ export function render() {
   const passou = (e) => e.time && minDe(e.end || e.time) + (e.end ? 0 : 60) <= agoraM;
   const proximo = evs.find((e) => e.time && !passou(e));
   const compromissos = evs.length ? `<section class="card dia-comp"><div class="card-h"><span class="t">${icon('cal', 16)} Compromissos ${rotulo(D) ? 'de ' + rotulo(D).toLowerCase() : 'em ' + br(D)}</span><span class="cnt">${evs.length}</span><a class="small" href="#/agenda">agenda</a></div>
-      <div class="dc-lista">${evs.map((e) => `<button class="dc-it ${passou(e) ? 'passou' : ''} ${e === proximo && D === t ? 'prox' : ''}" data-a="abrirComp" data-id="${e.id}" data-src="${e.src}">
+      <div class="dc-lista">${evs.map((e) => `<div class="ev-row dc">${ckEvento(e)}<button class="dc-it ${e.done ? 'passou' : ''} ${e === proximo && D === t ? 'prox' : ''}" data-a="abrirComp" data-id="${e.id}" data-src="${e.src}">
         <span class="dc-h">${e.time ? `<b>${esc(e.time)}</b>${e.end ? `<small>${esc(e.end)}</small>` : ''}` : '<small>dia todo</small>'}</span>
         <i style="background:${(TYPES[e.type] || ['', 'var(--accent)'])[1]}"></i>
         <span class="grow"><b>${esc(e.title)}</b>${e.loja || e.notes ? `<small>${esc([e.loja, (e.notes || '').split('\n')[0]].filter(Boolean).join(' · '))}</small>` : ''}</span>
-        ${e === proximo && D === t ? '<span class="dc-tag">próximo</span>' : ''}</button>`).join('')}</div></section>` : '';
+        ${e === proximo && D === t ? '<span class="dc-tag">próximo</span>' : !e.done && (D < t || passou(e)) ? '<span class="dc-tag conf">confirmar?</span>' : ''}</button></div>`).join('')}</div></section>` : '';
   ui.sug = D >= t ? sugestoes(T, D) : [];
 
   const recRow = (o) => `<div class="tl ${o.done ? 'done' : ''}">
@@ -354,6 +354,7 @@ export function render() {
     on: {
       ir: (d) => { ui.anim = Number(d.anim || 0); ui.dia = d.d; refresh(); },
       abrirComp: (d) => (d.src === 'eventos' ? abrirFesta(d.id) : openEvent(d.id)),
+      evOk: (d) => confirmarAconteceu(d.src, d.id, d.d),
       rec: (d) => { const p = periodo(D); const o = occurrences(p.ws < p.ms ? p.ws : p.ms, p.we > p.me ? p.we : p.me).find((x) => x.key === d.k); if (o) toggleRec(o.r, o.due); },
       recTab: (d) => { ui.rec = d.v; refresh(); },
       incluirNoDia: (v) => { if (!String(v || '').trim()) return; incluirTexto(v, D, lojaNova); setTimeout(() => document.getElementById('incluir-dia')?.focus({ preventScroll: true }), 30); },

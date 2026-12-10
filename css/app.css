@@ -1635,3 +1635,21 @@ body.janela-propria.j-max .jb { display: none; }
 .pr-rot.on { opacity: .75; border-color: transparent; color: var(--green, #2F8A4E); cursor: default; }
 .pr-it:hover .pr-rot, .pr-it:focus-within .pr-rot { opacity: 1; }
 @media (pointer: coarse) { .pr-rot { opacity: .8; } }
+
+/* ---------- Confirmar que o compromisso aconteceu ---------- */
+.ev-row { display: flex; align-items: center; gap: 8px; }
+.ev-row > button:last-child { flex: 1; min-width: 0; }
+.ev-ck, .ev-ck-vazio { width: 20px; height: 20px; flex-shrink: 0; }
+.ev-ck { border-radius: 50%; border: 1.6px solid var(--line-2, var(--line)); background: transparent; display: grid; place-items: center; color: #fff; transition: background .12s, border-color .12s, transform .1s; }
+.ev-ck:hover { border-color: var(--green, #2F8A4E); background: color-mix(in srgb, var(--green, #2F8A4E) 12%, transparent); }
+.ev-ck:active { transform: scale(.9); }
+.ev-ck.on { background: var(--green, #2F8A4E); border-color: var(--green, #2F8A4E); }
+.ev-ck.pend { border-color: color-mix(in srgb, #F59E0B 70%, var(--line)); }
+.ev-row.io { border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent); padding-left: 4px; }
+.ev-row.io .io-ev { border-bottom: 0; }
+.ev-row.dc + .ev-row.dc { border-top: 1px solid color-mix(in srgb, var(--line) 60%, transparent); }
+.ev-row.dc .dc-it { border-top: 0; border-radius: 8px; }
+.ev-row.dc { padding-left: 2px; }
+.dc-tag.conf { background: color-mix(in srgb, #F59E0B 14%, transparent); border-color: color-mix(in srgb, #F59E0B 45%, transparent); color: #B45309; }
+[data-theme="dark"] .dc-tag.conf { color: #FBBF24; }
+@media (pointer: coarse) { .ev-ck, .ev-ck-vazio { width: 24px; height: 24px; } }
