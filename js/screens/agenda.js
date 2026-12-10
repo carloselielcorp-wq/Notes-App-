@@ -45,8 +45,9 @@ export function eventsBetween(a, b) {
   return out.sort((x, y) => (x.date + (x.time || '99')).localeCompare(y.date + (y.time || '99')));
 }
 
-// Confirmar que aconteceu: compromissos (por dia, para os de vários dias), eventos e tarefas com horário
-export const podeConfirmar = (e) => e.src === 'agenda' || e.src === 'eventos' || e.src === 'todo';
+// Confirmar que aconteceu: compromissos (por dia, para os de vários dias) e tarefas com horário
+// eventos e promoções são só informação (sem check); compromissos, reuniões, visitas e tarefas com horário têm
+export const podeConfirmar = (e) => e.src === 'todo' || (e.src === 'agenda' && e.type !== 'evento' && !/promo/.test(norm(e.title || '')));
 export function confirmarAconteceu(src, id, d) {
   let feito = false;
   if (src === 'todo') { const x = get().todos.find((y) => y.id === id); if (x) { feito = !x.done; toggleTodo(id); } }
