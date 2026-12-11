@@ -46,17 +46,99 @@ const mesDe = (x) => x.mes || (x.prazo ? monthKey(x.prazo) : monthKey(x.criado |
 const semNota = (x) => (x.sem !== undefined && x.mes ? Number(x.sem) : x.prazo ? semDe(x.prazo) : 0);
 const prazoDe = (mk, sem) => { const ws = semanasDoMes(mk); return sem ? ws[sem - 1].fim : ws[ws.length - 1].fim; };
 
-export function emissoesPendentes(l = 'Todos') { return nPend(l) + evPend(l).length; }
+// Escolha da janela (mês + semana) nos formulários
+function janelaCampo(d, titulo = 'Janela da nota') {
+  const ws = semanasDoMes(d.mes);
+  if (d.sem > ws.length) d.sem = ws.length;
+  return `<div class="field"><span class="lbl">${titulo}</span>
+    <div class="between em-mes"><button type="button" class="ibtn" data-a="mAnt" aria-label="Mês anterior">${icon('back', 16)}</button><b>${monthName(d.mes)} ${d.mes.slice(0, 4)}</b><button type="button" class="ibtn" data-a="mProx" aria-label="Próximo mês">${icon('next', 16)}</button></div>
+    ${chips([...ws.map((w) => ({ v: String(w.n), label: `Semana ${w.n} · ${dd(w.ini)} a ${dd(w.fim)}`, on: d.sem === w.n })), { v: '0', label: 'Mês todo', on: !d.sem }], 'sem')}
+    <div class="tiny">${d.sem ? `${DIAS[dow(ws[d.sem - 1].ini)]} ${br(ws[d.sem - 1].ini)} a ${DIAS[dow(ws[d.sem - 1].fim)]} ${br(ws[d.sem - 1].fim)}` : 'Até ' + br(prazoDe(d.mes, 0))}</div></div>`;
+}
+const janelaOn = (d) => ({
+  sem: (x) => { d.sem = Number(x.v); renderSheet(); },
+  mAnt: () => { d.mes = addMonths(d.mes, -1); renderSheet(); },
+  mProx: () => { d.mes = addMonths(d.mes, 1); renderSheet(); }
+});
+
+// ---------- OCs e requisições (para dar entrada nas notas) ----------
+// s.ocs: { id, forn, tipo: 'OC' | 'Req', num, nf, valor, loja, mes, sem, prazo, obs, entrada: data em que deu entrada }
+const listaOc = () => get().ocs || [];
+const nOc = (l = 'Todos') => listaOc().filter((x) => !x.entrada && naLoja(l, x)).length;
+const tagOc = (x) => `<span class="em-tp oc">${x.tipo === 'Req' ? 'REQ' : 'OC'}${x.num ? ' ' + esc(x.num) : ''}</span>${x.nf ? `<span class="em-tp">NF ${esc(x.nf)}</span>` : ''}`;
+const nomeOc = (x) => x.forn || (x.tipo === 'Req' ? 'Requisição ' : 'OC ') + (x.num || '');
+const textoOc = (x) => `${x.tipo === 'Req' ? 'Requisição' : 'OC'} ${x.num || '—'} · ${x.forn || 'sem fornecedor'} · NF ${x.nf || '—'} · ${Number(x.valor) ? brl(x.valor) : 'sem valor'}`;
+
+function copiarTexto(txt, msg) {
+  const ok = () => toast(msg);
+  const reserva = () => { const a = document.createElement('textarea'); a.value = txt; document.body.appendChild(a); a.select(); try { document.execCommand('copy'); ok(); } catch (e) { toast('Não consegui copiar'); } a.remove(); };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(ok, reserva); else reserva();
+}
+
+function darEntrada(id) {
+  const x = listaOc().find((y) => y.id === id); if (!x) return;
+  comDesfazer('oc:' + id, `[data-a="ocEntrada"][data-id="${id}"]`, 'concluir', () => update((s) => { s.ocs.find((y) => y.id === id).entrada = today(); }), 'Entrada dada · ' + nomeOc(x));
+}
+
+function abrirOc(id, mkTela) {
+  const ex = id ? listaOc().find((x) => x.id === id) : null;
+  const t = today();
+  const mk0 = ex ? mesDe(ex) : mkTela || monthKey(t);
+  const d = ex ? { forn: '', tipo: 'OC', num: '', nf: '', loja: 'Geral', obs: '', ...ex, mes: mk0, sem: semNota(ex) } : { forn: '', tipo: 'OC', num: '', nf: '', valor: '', loja: ui.loja !== 'Todos' ? ui.loja : 'Geral', obs: '', mes: mk0, sem: mk0 === monthKey(t) ? semDe(t) : 1 };
+  const forns = [...new Set([...listaOc(), ...lista()].map((x) => (x.forn || '').trim()).filter(Boolean))].sort();
+  openSheet(() => ({
+    html: `<div class="sheet-t">${ex ? (d.tipo === 'Req' ? 'Requisição' : 'OC') : 'Nova OC / requisição'}</div>
+      <div class="field"><label for="oc-f">Fornecedor</label><input id="oc-f" data-in="forn" list="oc-forns" value="${esc(d.forn)}" placeholder="Nome do fornecedor" maxlength="80"><datalist id="oc-forns">${forns.map((f) => `<option value="${esc(f)}">`).join('')}</datalist></div>
+      <div class="field"><span class="lbl">É uma</span>${chips([{ v: 'OC', label: 'OC (ordem de compra)', on: d.tipo !== 'Req' }, { v: 'Req', label: 'Requisição', on: d.tipo === 'Req' }], 'tipo')}</div>
+      <div class="grid2"><div class="field"><label for="oc-n">Nº da ${d.tipo === 'Req' ? 'requisição' : 'OC'}</label><input id="oc-n" data-in="num" value="${esc(d.num)}" placeholder="Ex.: 4500123" maxlength="30"></div>
+        <div class="field"><label for="oc-nf">Nº da nota</label><input id="oc-nf" data-in="nf" value="${esc(d.nf)}" placeholder="Ex.: 12345" maxlength="30"></div></div>
+      <div class="field"><label for="oc-v">Valor da nota</label><input id="oc-v" data-in="valor" inputmode="decimal" value="${esc(String(d.valor || '').replace('.', ','))}" placeholder="Ex.: 1.250,00"></div>
+      ${janelaCampo(d, 'Janela (semana da entrada)')}
+      <div class="field"><span class="lbl">Loja (opcional)</span>${chips(['Geral', ...LOJAS].map((v) => ({ v, label: v === 'Geral' ? 'Geral / sem loja' : v, on: d.loja === v })), 'lj')}</div>
+      <div class="field"><label for="oc-o">Observações</label><input id="oc-o" data-in="obs" value="${esc(d.obs || '')}" placeholder="Pedido, contato…" maxlength="160"></div>
+      ${ex && ex.entrada ? `<div class="tiny">Entrada dada em ${br(ex.entrada)}</div>` : ''}
+      <div class="actions">${ex ? '<button class="btn danger" data-a="del">Excluir</button>' : ''}${ex && !ex.entrada ? '<button class="btn" data-a="entrada">Dar entrada</button>' : ''}<button class="btn primary" data-a="save">Salvar</button></div>`,
+    on: {
+      forn: (v) => { d.forn = v; }, num: (v) => { d.num = v; }, nf: (v) => { d.nf = v; }, valor: (v) => { d.valor = v; }, obs: (v) => { d.obs = v; },
+      tipo: (x) => { d.tipo = x.v; renderSheet(); },
+      lj: (x) => { d.loja = x.v; renderSheet(); },
+      ...janelaOn(d),
+      del: () => { closeSheet(); comDesfazer('oc-del:' + id, `[data-id="${id}"]`, 'excluir', () => update((s) => { s.ocs = s.ocs.filter((y) => y.id !== id); }), 'Excluída · ' + nomeOc(ex)); },
+      entrada: () => { if (!salvar()) return; closeSheet(); darEntrada(id); },
+      save: () => { if (salvar()) { closeSheet(); toast((ex ? 'Salvo' : 'Adicionada') + ' · ' + (d.sem ? 'semana ' + d.sem : 'mês todo') + ' de ' + monthName(d.mes).toLowerCase()); } }
+    }
+  }));
+  setTimeout(() => { if (!ex) document.getElementById('oc-f')?.focus(); }, 60);
+  function salvar() {
+    if (![d.forn, d.num, d.nf].some((v) => String(v || '').trim())) { toast('Preencha o fornecedor, o nº da OC/requisição ou o nº da nota'); return false; }
+    update((s) => {
+      s.ocs = s.ocs || [];
+      const campos = { forn: d.forn.trim(), tipo: d.tipo === 'Req' ? 'Req' : 'OC', num: d.num.trim(), nf: d.nf.trim(), valor: num(d.valor) || '', loja: d.loja, mes: d.mes, sem: d.sem, prazo: prazoDe(d.mes, d.sem), obs: (d.obs || '').trim() };
+      if (ex) Object.assign(s.ocs.find((y) => y.id === id), campos);
+      else s.ocs.push({ id: uid(), ...campos, entrada: '', criado: today() });
+    });
+    return true;
+  }
+}
+
+// as OCs de um lote (uma semana, o mês todo = '0' ou 'antigas' = meses anteriores sem entrada)
+function loteOc(mk, s, cur) {
+  const xs = listaOc().filter((x) => naLoja(ui.loja, x));
+  if (s === 'antigas') return xs.filter((x) => !x.entrada && mesDe(x) < cur);
+  return xs.filter((x) => mesDe(x) === mk && semNota(x) === Number(s));
+}
+
+export function emissoesPendentes(l = 'Todos') { return nPend(l) + evPend(l).length + nOc(l); }
 
 export function render() {
   const t = today(), cur = monthKey(t);
   const mk = ui.mes || cur;
   const ws = semanasDoMes(mk);
-  const abas = `<div class="seg ag-abas" role="group" aria-label="Notas e OCs ou eventos">${[['notas', 'receipt', 'Notas e OCs', nPend(ui.loja)], ['eventos', 'cal', 'Notas de eventos', evPend(ui.loja).length]].map(([k, ic, l, n]) => `<button class="${ui.aba === k ? 'on' : ''}" data-a="aba" data-v="${k}" aria-pressed="${ui.aba === k}">${icon(ic, 14)} ${l}${n ? ` <em class="at-n">${n}</em>` : ''}</button>`).join('')}</div>`;
+  const abas = `<div class="seg ag-abas" role="group" aria-label="Notas, OCs ou eventos">${[['notas', 'receipt', 'Notas', nPend(ui.loja)], ['ocs', 'clip', 'OCs', nOc(ui.loja)], ['eventos', 'cal', 'Notas de eventos', evPend(ui.loja).length]].map(([k, ic, l, n]) => `<button class="${ui.aba === k ? 'on' : ''}" data-a="aba" data-v="${k}" aria-pressed="${ui.aba === k}">${icon(ic, 14)} ${l}${n ? ` <em class="at-n">${n}</em>` : ''}</button>`).join('')}</div>`;
   const nav = `<div class="between mb8 em-nav"><button class="ibtn" data-a="prev" aria-label="Mês anterior">${icon('back', 18)}</button><b>${monthName(mk)} ${mk.slice(0, 4)}</b><button class="ibtn" data-a="next" aria-label="Próximo mês">${icon('next', 18)}</button></div>${mk !== cur ? '<div class="em-hoje"><button class="lnk small" data-a="hoje">voltar para o mês atual</button></div>' : ''}`;
   const total = emissoesPendentes(ui.loja);
   // um bloco por janela: título com as datas, "esta semana" e quantos itens
-  const bloco = (titulo, itens, linha, atual, vazio = 'Nada nesta janela') => `<div class="em-jan ${atual ? 'atual' : ''}"><div class="em-jan-h"><b>${titulo}</b>${atual ? '<span class="em-agora">esta semana</span>' : ''}<span class="em-jan-n">${itens.length}</span></div>
+  const bloco = (titulo, itens, linha, atual, vazio = 'Nada nesta janela', extra = '') => `<div class="em-jan ${atual ? 'atual' : ''}"><div class="em-jan-h"><b>${titulo}</b>${atual ? '<span class="em-agora">esta semana</span>' : ''}<span class="em-jan-n">${itens.length}</span></div>${extra}
       <div class="tlist">${itens.map(linha).join('') || `<div class="em-vazio">${vazio}</div>`}</div></div>`;
   let corpo;
 
@@ -89,6 +171,36 @@ export function render() {
       <section class="card"><div class="card-h"><span class="t">Emitidas em ${monthName(mk).toLowerCase()}</span><span class="small">${feitas.length}</span></div>
         <div class="tlist">${feitas.map(linhaFeita).join('') || '<div class="empty">Nenhuma ainda.</div>'}</div></section>
       <button class="fab" data-a="new" aria-label="Nova nota ou OC">${icon('plus', 24)}<span class="fab-l">Nova nota / OC</span></button>`;
+  } else if (ui.aba === 'ocs') {
+    const doMes = listaOc().filter((x) => naLoja(ui.loja, x) && mesDe(x) === mk);
+    const antigas = mk === cur ? listaOc().filter((x) => naLoja(ui.loja, x) && !x.entrada && mesDe(x) < cur) : [];
+    const ordOc = (a, b) => (!!a.entrada - !!b.entrada) || (a.forn || '').localeCompare(b.forn || '');
+    const linhaOc = (x) => {
+      const fimJ = x.prazo || prazoDe(mesDe(x), semNota(x));
+      const late = !x.entrada && fimJ < t;
+      const meta = [Number(x.valor) ? brl(x.valor) : 'sem valor', lojaTxt(x.loja), x.obs].filter(Boolean).join(' · ');
+      return `<div class="tl tl-link ${x.entrada ? 'done' : ''}" data-a="ocOpen" data-id="${x.id}" data-k="oc">
+        <span class="dot" style="background:${x.entrada ? 'var(--green)' : late ? 'var(--red)' : 'var(--amber)'};margin:0 4px"></span>
+        <span class="tl-t">${tagOc(x)}${esc(nomeOc(x))}<span class="tl-m">${esc(meta)}</span></span>
+        <span class="tl-d ${late ? 'late' : ''}">${x.entrada ? '✓ Entrada ' + br(x.entrada) : (late ? 'Atrasada · ' : 'Até ') + br(fimJ)}</span>
+        ${x.entrada ? '' : `<button class="pill" data-a="ocEntrada" data-id="${x.id}">${icon('check', 13)} Dar entrada</button>`}</div>`;
+    };
+    // resumo e ações do lote da semana: total, copiar a lista e dar entrada em todas
+    const lote = (xs, s) => {
+      if (!xs.length) return '';
+      const tot = xs.reduce((a, x) => a + (Number(x.valor) || 0), 0), pend = xs.filter((x) => !x.entrada).length;
+      return `<div class="em-lote"><span>${xs.length} ${xs.length === 1 ? 'nota' : 'notas'} · <b>${brl(tot)}</b>${pend ? ` · ${pend} sem entrada` : ' · todas com entrada ✓'}</span>
+        <button class="pill" data-a="ocCopiar" data-s="${s}">${icon('text', 13)} Copiar lote</button>${pend > 1 ? `<button class="pill" data-a="ocEntradaLote" data-s="${s}">${icon('check', 13)} Dar entrada em todas</button>` : ''}</div>`;
+    };
+    const daSem = (n) => doMes.filter((x) => semNota(x) === n).sort(ordOc);
+    const totMes = doMes.reduce((a, x) => a + (Number(x.valor) || 0), 0);
+    corpo = `${nav}
+      <section class="card"><div class="card-h"><span class="t">OCs e requisições de ${monthName(mk).toLowerCase()}</span><span class="small">${doMes.length}${totMes ? ' · ' + brl(totMes) : ''}</span></div>
+        ${antigas.length ? bloco('Ficaram de meses anteriores, sem entrada', antigas.sort(ordOc), linhaOc, false, '', lote(antigas, 'antigas')) : ''}
+        ${ws.map((w) => bloco(rotSemLongo(w), daSem(w.n), linhaOc, t >= w.ini && t <= w.fim, 'Nada nesta janela', lote(daSem(w.n), w.n))).join('')}
+        ${daSem(0).length ? bloco('Mês todo (sem semana definida)', daSem(0), linhaOc, false, '', lote(daSem(0), 0)) : ''}
+        <div class="tiny mt8">Junte as OCs e requisições de cada semana para dar entrada nas notas de uma vez. "Copiar lote" copia a lista da semana (fornecedor, nº da OC/requisição, nº da nota e valor).</div></section>
+      <button class="fab" data-a="ocNew" aria-label="Nova OC ou requisição">${icon('plus', 24)}<span class="fab-l">Nova OC / requisição</span></button>`;
   } else {
     const doMes = eventos(ui.loja).filter((e) => monthKey(e.data) === mk);
     const antigos = mk === cur ? eventos(ui.loja).filter((e) => !e.notaEmitida && monthKey(e.data) < cur) : [];
@@ -123,6 +235,19 @@ export function render() {
       next: () => { ui.mes = addMonths(mk, 1); refresh(); },
       hoje: () => { ui.mes = null; refresh(); },
       new: () => abrir(null, mk),
+      ocNew: () => abrirOc(null, mk),
+      ocOpen: (d) => abrirOc(d.id),
+      ocEntrada: (d) => darEntrada(d.id),
+      ocCopiar: (d) => {
+        const xs = loteOc(mk, d.s, cur);
+        const tit = d.s === 'antigas' ? 'Meses anteriores' : d.s === '0' ? monthName(mk) + ' (mês todo)' : rotSem(ws[Number(d.s) - 1]) + '/' + mk.slice(5, 7);
+        copiarTexto(['Entrada de notas · ' + tit, ...xs.map((x, i) => `${i + 1}. ${textoOc(x)}${x.entrada ? ' (entrada dada)' : ''}`), 'Total: ' + brl(xs.reduce((a, x) => a + (Number(x.valor) || 0), 0))].join('\n'), 'Lote copiado · ' + xs.length + (xs.length === 1 ? ' nota' : ' notas'));
+      },
+      ocEntradaLote: (d) => {
+        const ids = loteOc(mk, d.s, cur).filter((x) => !x.entrada).map((x) => x.id);
+        if (!ids.length) return;
+        comDesfazer('oc-lote:' + mk + ':' + d.s, `[data-a="ocEntradaLote"][data-s="${d.s}"]`, 'concluir', () => update((s) => { s.ocs.forEach((x) => { if (ids.includes(x.id)) x.entrada = today(); }); }), 'Entrada dada em ' + ids.length + ' notas');
+      },
       open: (d) => abrir(d.id),
       abrirEv: () => { location.hash = '#/agenda'; },
       anexo: (d) => { const e = (get().eventos || []).find((x) => x.id === d.id); if (e && e.anexo) verAnexo(e.anexo); },
@@ -130,6 +255,13 @@ export function render() {
       menu: (alvo) => {
         const row = alvo.closest('.tl-link[data-id]'); if (!row) return null;
         const { id, k } = row.dataset;
+        if (k === 'oc') {
+          const x = listaOc().find((y) => y.id === id); if (!x) return null;
+          return [{ label: 'Abrir / editar', icone: 'pencil', fn: () => abrirOc(id) },
+            { label: 'Copiar dados', icone: 'text', fn: () => copiarTexto(textoOc(x), 'Copiado') },
+            x.entrada ? { label: 'Voltar para sem entrada', icone: 'back', fn: () => update((s) => { s.ocs.find((y) => y.id === id).entrada = ''; }) } : { label: 'Dar entrada', icone: 'check', fn: () => darEntrada(id) },
+            '-', { label: 'Excluir', icone: 'trash', perigo: true, fn: () => comDesfazer('oc-del:' + id, `[data-id="${id}"]`, 'excluir', () => update((s) => { s.ocs = s.ocs.filter((y) => y.id !== id); }), 'Excluída · ' + nomeOc(x)) }];
+        }
         if (k === 'ev') {
           const e = (get().eventos || []).find((x) => x.id === id); if (!e) return null;
           return [e.notaEmitida ? { label: 'Marcar nota como pendente', icone: 'back', fn: () => update((s) => { s.eventos.find((x) => x.id === id).notaEmitida = false; }) } : { label: 'Marcar nota como emitida', icone: 'check', fn: () => emitir(id, 'ev') },
@@ -202,10 +334,7 @@ function abrir(id, mkTela) {
         ${d.itens.map(itemRow).join('')}
         <button type="button" class="add" data-a="itAdd">${icon('plus', 16)} Adicionar item</button>
         ${tot ? `<div class="tiny em-tot">Total dos itens: <b>${brl(tot)}</b>${String(d.valor || '').trim() ? '' : ' · vira o valor da nota'}</div>` : ''}</div>
-      <div class="field"><span class="lbl">Janela da nota</span>
-        <div class="between em-mes"><button type="button" class="ibtn" data-a="mAnt" aria-label="Mês anterior">${icon('back', 16)}</button><b>${monthName(d.mes)} ${d.mes.slice(0, 4)}</b><button type="button" class="ibtn" data-a="mProx" aria-label="Próximo mês">${icon('next', 16)}</button></div>
-        ${chips([...ws.map((w) => ({ v: String(w.n), label: `Semana ${w.n} · ${dd(w.ini)} a ${dd(w.fim)}`, on: d.sem === w.n })), { v: '0', label: 'Mês todo', on: !d.sem }], 'sem')}
-        <div class="tiny">${d.sem ? `${DIAS[dow(ws[d.sem - 1].ini)]} ${br(ws[d.sem - 1].ini)} a ${DIAS[dow(ws[d.sem - 1].fim)]} ${br(ws[d.sem - 1].fim)}` : 'Até ' + br(prazoDe(d.mes, 0))}</div></div>
+      ${janelaCampo(d)}
       <div class="field"><span class="lbl">Loja (opcional)</span>${chips(['Geral', ...LOJAS].map((v) => ({ v, label: v === 'Geral' ? 'Geral / sem loja' : v, on: d.loja === v })), 'lj')}</div>
       <div class="field"><label for="em-o">Observações</label><input id="em-o" data-in="obs" value="${esc(d.obs || '')}" placeholder="E-mail, pedido…" maxlength="160"></div>
       ${ex && ex.emitida ? `<div class="tiny">Emitida em ${br(ex.emitida)}</div>` : ''}
@@ -218,9 +347,7 @@ function abrir(id, mkTela) {
         itAdd: () => { d.itens.push(novoItem()); renderSheet(); focar(`#sheet [data-in="itCod"][data-i="${d.itens.length - 1}"]`); },
         itDel: (ds) => { d.itens.splice(Number(ds.i), 1); renderSheet(); },
         lj: (x) => { d.loja = x.v; renderSheet(); },
-        sem: (x) => { d.sem = Number(x.v); renderSheet(); },
-        mAnt: () => { d.mes = addMonths(d.mes, -1); renderSheet(); },
-        mProx: () => { d.mes = addMonths(d.mes, 1); renderSheet(); },
+        ...janelaOn(d),
         del: () => { closeSheet(); comDesfazer('emi-del:' + id, `[data-id="${id}"]`, 'excluir', () => update((s) => { s.emissoes = s.emissoes.filter((y) => y.id !== id); }), 'Excluída · ' + (ex.t || ex.forn || '')); },
         emit: () => { if (!salvar()) return; closeSheet(); emitir(id, 'n'); },
         save: () => { if (salvar()) { closeSheet(); toast((ex ? 'Salvo' : 'Adicionada') + ' · ' + (d.sem ? 'semana ' + d.sem : 'mês todo') + ' de ' + monthName(d.mes).toLowerCase()); } }

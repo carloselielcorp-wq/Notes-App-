@@ -1730,3 +1730,7 @@ body.janela-propria.j-max .jb { display: none; }
 .em-it-l2 { padding-left: 24px; }
 .em-it-l2 input { flex: 1; }
 .em-tot { margin-top: 6px; color: var(--text); }
+/* Emissões › OCs: resumo e ações do lote da semana */
+.em-lote { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px 2px; font-size: 12.5px; color: var(--muted); }
+.em-lote > span { flex: 1; min-width: 160px; }
+.em-lote b { color: var(--text); }
