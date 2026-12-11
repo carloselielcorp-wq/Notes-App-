@@ -6,7 +6,8 @@
 import { get, update, LOJAS } from '../store.js';
 import { header, icon, lojaTabs, chips, comDesfazer, refresh, openSheet, closeSheet, renderSheet, toast } from '../ui.js';
 import { today, br, esc, uid, monthKey, monthLen, addMonths, monthName, addDays, dow } from '../util.js';
-import { verAnexo } from '../anexos.js';
+import { verAnexo, salvarAnexo, removerArquivo, tamanhoTxt } from '../anexos.js';
+import { lerPlanilha, dataPlanilha } from '../planilha.js';
 
 const ui = { loja: 'Todos', aba: 'notas', mes: null, agr: 'semana' };
 const grupos = {}; // grupo → ids das OCs (para Copiar / Autorizar / Dar entrada em todas)
@@ -188,6 +189,7 @@ function abrirOc(id, mkTela, lojaIni, semIni) {
   const t = today();
   const mk0 = ex ? mesDe(ex) : mkTela || monthKey(t);
   const novoIt = () => ({ id: uid(), cod: '', item: '' });
+  const anexoOrig = ex ? ex.anexo || null : null;
   const d = ex ? { forn: '', cnpj: '', num: '', nf: '', loja: 'Geral', obs: '', ...ex, itens: (ex.itens || []).map((i) => ({ ...i })), mes: mk0, sem: semNota(ex) }
     : { forn: '', cnpj: '', tipo: 'OC', status: 'aguardando', num: '', nf: '', valor: '', loja: lojaIni || 'Geral', obs: '', itens: [novoIt()], mes: mk0, sem: semIni !== undefined ? semIni : (mk0 === monthKey(t) ? semDe(t) : 1) };
   if (!d.itens.length) d.itens.push(novoIt());
@@ -208,12 +210,15 @@ function abrirOc(id, mkTela, lojaIni, semIni) {
       <div class="field"><label for="oc-c">CNPJ</label><input id="oc-c" data-in="cnpj" inputmode="numeric" value="${esc(d.cnpj)}" placeholder="00.000.000/0000-00" maxlength="20" autocomplete="off"></div>
       <div class="grid2"><div class="field"><label for="oc-nf">Nº da nota</label><input id="oc-nf" data-in="nf" value="${esc(d.nf)}" placeholder="Ex.: 12345" maxlength="30"></div>
         <div class="field"><label for="oc-v">Valor</label><input id="oc-v" data-in="valor" inputmode="decimal" value="${esc(String(d.valor || '').replace('.', ','))}" placeholder="Ex.: 1.250,00"></div></div>
+      <div class="field"><label for="oc-em">Data de emissão</label><input id="oc-em" type="date" data-in="emissao" value="${esc(d.emissao || '')}"></div>
       <div class="field"><span class="lbl">Cód. item</span>
         <div id="ocf-fc">${fornCods()}</div>
         ${d.itens.map(itRow).join('')}
         <button type="button" class="add" data-a="itAdd">${icon('plus', 16)} Outro código</button>
         <div class="tiny">Os códigos ficam salvos no fornecedor (pelo CNPJ) e aparecem da próxima vez.</div>${datalistsCod()}</div>
       <div class="field"><label for="oc-n">OC</label><input id="oc-n" data-in="num" value="${esc(d.num)}" placeholder="Nº da OC · ex.: 4500123" maxlength="30"></div>
+      <div class="field"><span class="lbl">Nota (arquivo)</span><div class="anexo">${d.anexo ? `<button type="button" class="pill" data-a="fVer">${icon('doc', 13)} ${esc(d.anexo.original || 'Nota')} · ${tamanhoTxt(d.anexo.tamanho || 0)}</button><button type="button" class="pill" data-a="fTirar">Remover</button>`
+        : d.enviando ? '<span class="small">Enviando a nota…</span>' : `<label class="btn anexo-btn">${icon('clip', 14)} Anexar a nota (PDF, foto ou planilha)<input type="file" accept=".pdf,image/*,.xml,.xlsx,.xls,.csv" data-ch="fArq" hidden></label>`}</div></div>
       ${janelaCampo(d, 'Semana')}
       <div class="field"><span class="lbl">Loja</span>${chips([...LOJAS, 'Geral'].map((v) => ({ v, label: lojaNome(v), on: d.loja === v })), 'lj')}</div>
       <div class="field"><label for="oc-o">Observações (opcional)</label><input id="oc-o" data-in="obs" value="${esc(d.obs || '')}" placeholder="Pedido, contato…" maxlength="160"></div>
@@ -221,18 +226,26 @@ function abrirOc(id, mkTela, lojaIni, semIni) {
     on: {
       forn: (v) => { d.forn = v; const f = fornPorNome(v); if (f && !soDig(d.cnpj)) { d.cnpj = f.cnpj; const el = document.getElementById('oc-c'); if (el) el.value = f.cnpj; } atualizaCods(); },
       cnpj: (v) => { d.cnpj = v; const f = fornPorCnpj(v); if (f && f.nome && !String(d.forn || '').trim()) { d.forn = f.nome; const el = document.getElementById('oc-f'); if (el) el.value = f.nome; } atualizaCods(); },
-      num: (v) => { d.num = v; }, nf: (v) => { d.nf = v; }, valor: (v) => { d.valor = v; }, obs: (v) => { d.obs = v; },
+      num: (v) => { d.num = v; }, nf: (v) => { d.nf = v; }, valor: (v) => { d.valor = v; }, obs: (v) => { d.obs = v; }, emissao: (v) => { d.emissao = v; },
       lj: (x) => { d.loja = x.v; renderSheet(); },
       ...itensOn(d),
       itAdd: () => { d.itens.push(novoIt()); renderSheet(); setTimeout(() => document.querySelector(`#sheet [data-in="itCod"][data-i="${d.itens.length - 1}"]`)?.focus(), 30); },
       itDel: (ds) => { d.itens.splice(Number(ds.i), 1); renderSheet(); },
+      fVer: () => d.anexo && verAnexo(d.anexo),
+      fTirar: () => { if (d.anexo && d.anexo !== anexoOrig) removerArquivo(d.anexo); d.anexo = null; renderSheet(); },
+      fArq: async (v, ds, el) => {
+        const fl = el.files && el.files[0]; if (!fl) return;
+        d.enviando = true; renderSheet();
+        try { const a = await salvarAnexo(fl, 'nota-' + (d.nf || d.forn || 'oc')); if (d.anexo && d.anexo !== anexoOrig) removerArquivo(d.anexo); d.anexo = a; toast('Nota anexada'); } catch (e) { toast(e.message); }
+        d.enviando = false; renderSheet();
+      },
       usarFc: (ds) => {
         let it = d.itens.find((x) => !String(x.cod || '').trim() && !String(x.item || '').trim());
         if (!it) { it = novoIt(); d.itens.push(it); }
         Object.assign(it, { cod: ds.cod, item: ds.item || '' }); renderSheet();
       },
       ...janelaOn(d),
-      del: () => { closeSheet(); comDesfazer('oc-del:' + id, `[data-id="${id}"]`, 'excluir', () => update((s) => { s.ocs = s.ocs.filter((y) => y.id !== id); }), 'Excluída · ' + nomeOc(ex)); },
+      del: () => { closeSheet(); comDesfazer('oc-del:' + id, `[data-id="${id}"]`, 'excluir', () => { removerArquivo(ex.anexo); update((s) => { s.ocs = s.ocs.filter((y) => y.id !== id); }); }, 'Excluída · ' + nomeOc(ex)); },
       save: () => { if (salvar()) { closeSheet(); toast((ex ? 'Salvo' : 'Adicionada') + ' · ' + lojaNome(d.loja) + ' · ' + (d.sem ? 'semana ' + d.sem : 'mês todo')); } }
     }
   }));
@@ -242,7 +255,8 @@ function abrirOc(id, mkTela, lojaIni, semIni) {
     if (![d.forn, d.cnpj, d.num, d.nf].some((v) => String(v || '').trim()) && !itens.length) { toast('Preencha o fornecedor, o CNPJ, a nota ou a OC'); return false; }
     update((s) => {
       s.ocs = s.ocs || [];
-      const campos = { forn: d.forn.trim(), cnpj: fmtCnpj(d.cnpj), num: d.num.trim(), nf: d.nf.trim(), valor: num(d.valor) || '', itens, loja: d.loja || 'Geral', mes: d.mes, sem: d.sem, prazo: prazoDe(d.mes, d.sem), obs: (d.obs || '').trim() };
+      const campos = { forn: d.forn.trim(), cnpj: fmtCnpj(d.cnpj), num: d.num.trim(), nf: d.nf.trim(), emissao: d.emissao || '', valor: num(d.valor) || '', itens, anexo: d.anexo || null, loja: d.loja || 'Geral', mes: d.mes, sem: d.sem, prazo: prazoDe(d.mes, d.sem), obs: (d.obs || '').trim() };
+      if (anexoOrig && d.anexo !== anexoOrig) removerArquivo(anexoOrig);
       guardarCodigos(s, itens, ex ? ex.itens || [] : []);
       s.fornOc = { ...fornecedoresDe(s) };
       juntarForn(s.fornOc, campos);
@@ -258,29 +272,105 @@ function tabelaOc(loja, itens, mk, sem) {
   const tot = itens.reduce((a, x) => a + (Number(x.valor) || 0), 0);
   const cods = (x) => (x.itens || []).filter((i) => i.cod || i.item).map((i) => `<span class="ocx-cod" title="${esc(i.item || '')}">${esc(i.cod || i.item)}</span>`).join('') || '<span class="ocx-nd">—</span>';
   const nd = (v) => (String(v || '').trim() ? esc(v) : '<span class="ocx-nd">—</span>');
+  const anx = (x, curto) => x.anexo ? `<button class="ocx-anx tem" data-a="ocVerNota" data-id="${x.id}" title="${esc(x.anexo.original || 'Nota')}">${icon('doc', 14)}${curto ? '' : ' Ver nota'}</button>`
+    : `<label class="ocx-anx" data-a="anexarLbl" title="Anexar a nota (PDF ou foto)">${icon('clip', 14)}${curto ? '' : ' Anexar'}<input type="file" accept=".pdf,image/*,.xml,.xlsx,.xls,.csv" data-ch="ocArq" data-id="${x.id}" hidden></label>`;
   return `<section class="ocx">
     <div class="ocx-h"><span class="ocx-lj">${icon('store', 16)} ${esc(loja === 'Geral' ? 'Geral / sem loja' : loja)}</span>
       <span class="small">${itens.length ? itens.length + (itens.length === 1 ? ' nota' : ' notas') + (tot ? ' · ' + brl(tot) : '') : ''}</span><span class="grow"></span>
       <button class="pill" data-a="ocNew" data-loja="${esc(loja)}">${icon('plus', 13)} Adicionar</button></div>
     <div class="ocx-wrap"><table class="ocx-t ocx-d">
-      <thead><tr><th>Fornecedor</th><th>CNPJ</th><th>Nº nota</th><th class="num">Valor</th><th>Cód. item</th><th>OC</th></tr></thead>
+      <thead><tr><th>Fornecedor</th><th>CNPJ</th><th>Nº nota</th><th>Emissão</th><th class="num">Valor</th><th>Cód. item</th><th>OC</th><th>Nota</th></tr></thead>
       <tbody>${itens.map((x) => `<tr data-a="ocOpen" data-id="${x.id}" data-k="oc" tabindex="0">
-        <td class="ocx-f">${nd(x.forn)}</td><td class="ocx-cnpj">${nd(x.cnpj)}</td><td>${nd(x.nf)}</td>
+        <td class="ocx-f">${nd(x.forn)}</td><td class="ocx-cnpj">${nd(x.cnpj)}</td><td>${nd(x.nf)}</td><td class="ocx-dt">${x.emissao ? br(x.emissao) : '<span class="ocx-nd">—</span>'}</td>
         <td class="num">${Number(x.valor) ? brl(x.valor) : '<span class="ocx-nd">—</span>'}</td><td>${cods(x)}</td>
-        <td>${x.num ? `<span class="ocx-oc">${x.tipo === 'Req' ? 'Req. ' : ''}${esc(x.num)}</span>` : '<span class="ocx-nd">—</span>'}</td></tr>`).join('')
-        || '<tr class="ocx-vazio"><td colspan="6">Nada nesta semana. Toque em Adicionar.</td></tr>'}</tbody>
-      ${itens.length > 1 ? `<tfoot><tr><td colspan="3">Total</td><td class="num">${brl(tot)}</td><td colspan="2"></td></tr></tfoot>` : ''}
+        <td>${x.num ? `<span class="ocx-oc">${x.tipo === 'Req' ? 'Req. ' : ''}${esc(x.num)}</span>` : '<span class="ocx-nd">—</span>'}</td><td class="ocx-nt">${anx(x)}</td></tr>`).join('')
+        || '<tr class="ocx-vazio"><td colspan="8">Nada nesta semana. Toque em Adicionar.</td></tr>'}</tbody>
+      ${itens.length > 1 ? `<tfoot><tr><td colspan="4">Total</td><td class="num">${brl(tot)}</td><td colspan="3"></td></tr></tfoot>` : ''}
     </table>
     <table class="ocx-t ocx-m">
-      <thead><tr><th>Fornecedor<small>CNPJ</small></th><th>Nº nota<small>OC</small></th><th class="num">Valor<small>Cód. item</small></th></tr></thead>
+      <thead><tr><th>Fornecedor<small>CNPJ</small></th><th>Nº nota<small>Emissão · OC</small></th><th class="num">Valor<small>Cód. item</small></th><th class="ocx-nt"><span class="sr-only">Nota</span></th></tr></thead>
       <tbody>${itens.map((x) => `<tr data-a="ocOpen" data-id="${x.id}" data-k="oc">
         <td><span class="ocx-f">${nd(x.forn)}</span><small class="ocx-cnpj">${nd(x.cnpj)}</small></td>
-        <td>${nd(x.nf)}<small>${x.num ? `<span class="ocx-oc">${x.tipo === 'Req' ? 'Req. ' : ''}${esc(x.num)}</span>` : '<span class="ocx-nd">—</span>'}</small></td>
-        <td class="num">${Number(x.valor) ? brl(x.valor) : '<span class="ocx-nd">—</span>'}<small>${cods(x)}</small></td></tr>`).join('')
-        || '<tr class="ocx-vazio"><td colspan="3">Nada nesta semana. Toque em Adicionar.</td></tr>'}</tbody>
-      ${itens.length > 1 ? `<tfoot><tr><td colspan="2">Total</td><td class="num">${brl(tot)}</td></tr></tfoot>` : ''}
+        <td>${nd(x.nf)}<small>${x.emissao ? br(x.emissao).slice(0, 5) + ' ' : ''}${x.num ? `<span class="ocx-oc">${x.tipo === 'Req' ? 'Req. ' : ''}${esc(x.num)}</span>` : '<span class="ocx-nd">—</span>'}</small></td>
+        <td class="num">${Number(x.valor) ? brl(x.valor) : '<span class="ocx-nd">—</span>'}<small>${cods(x)}</small></td><td class="ocx-nt">${anx(x, true)}</td></tr>`).join('')
+        || '<tr class="ocx-vazio"><td colspan="4">Nada nesta semana. Toque em Adicionar.</td></tr>'}</tbody>
+      ${itens.length > 1 ? `<tfoot><tr><td colspan="2">Total</td><td class="num">${brl(tot)}</td><td></td></tr></tfoot>` : ''}
     </table>
     </div></section>`;
+}
+
+// ---------- Importar planilha de notas (ex.: DocumentCenter - DFE) ----------
+// Lê Nome Emitente, CNPJ Emitente, Número Documento, Data de Emissão, Valor Total e Código Filial.
+const semAcento = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+const COLS = {
+  forn: ['nome emitente', 'emitente', 'fornecedor', 'razao social', 'nome do emitente'],
+  cnpj: ['cnpj emitente', 'cnpj', 'cnpj do emitente', 'cnpj fornecedor'],
+  nf: ['numero documento', 'numero da nota', 'numero', 'nota', 'nf', 'n documento', 'nº documento'],
+  valor: ['valor total', 'valor', 'valor da nota', 'total'],
+  emissao: ['data de emissao', 'emissao', 'data emissao', 'data'],
+  filial: ['codigo filial', 'filial', 'cod filial', 'loja']
+};
+async function importarPlanilha(fl, mk, sem) {
+  let linhas;
+  try { linhas = await lerPlanilha(fl); } catch (e) { toast(e.message || 'Não consegui ler a planilha'); return; }
+  const hi = linhas.findIndex((l) => l.some((c) => COLS.forn.includes(semAcento(c)) || COLS.nf.includes(semAcento(c))));
+  if (hi < 0) { toast('Não achei as colunas (Nome Emitente, Número Documento…) na planilha'); return; }
+  const cab = linhas[hi].map(semAcento);
+  const pos = Object.fromEntries(Object.entries(COLS).map(([k, nomes]) => [k, cab.findIndex((c) => nomes.includes(c))]));
+  const pega = (l, k) => (pos[k] >= 0 ? l[pos[k]] : '');
+  const chaveNf = (v) => String(v ?? '').trim().replace(/^0+(?=\d)/, ''); // o nº da nota é a referência
+  const ja = new Set(listaOc().map((x) => chaveNf(x.nf)).filter(Boolean));
+  const regs = linhas.slice(hi + 1).map((l) => {
+    const forn = String(pega(l, 'forn') || '').trim(), nf = String(pega(l, 'nf') ?? '').trim(), cnpj = fmtCnpj(pega(l, 'cnpj'));
+    const v = pega(l, 'valor');
+    return { forn, nf, cnpj, valor: typeof v === 'number' ? v : num(v), emissao: dataPlanilha(pega(l, 'emissao')), filial: String(pega(l, 'filial') ?? '').trim() };
+  }).filter((r) => (r.forn || r.nf) && !/^total/i.test(r.forn) && !/^total/i.test(String(r.nf)));
+  if (!regs.length) { toast('A planilha não tem notas'); return; }
+  const vistos = new Set();
+  regs.forEach((r, i) => { const k = chaveNf(r.nf); r.i = i; r.dup = !!k && (ja.has(k) || vistos.has(k)); if (k) vistos.add(k); r.on = !r.dup; });
+  if (regs.every((r) => r.dup)) { toast('Todas as notas desta planilha já estão no app'); return; }
+  abrirImportacao(regs, fl.name, mk, sem);
+}
+function abrirImportacao(regs, nomeArq, mk, sem) {
+  const mapa = { ...(get().settings?.filialLoja || {}) };
+  const filiais = [...new Set(regs.map((r) => r.filial))];
+  filiais.forEach((f) => { if (!mapa[f]) mapa[f] = ui.loja !== 'Todos' ? ui.loja : (filiais.length === 1 ? LOJAS[0] : 'Geral'); });
+  const d = { mes: mk, sem: sem || 0 };
+  const lojaNome = (v) => (v === 'Geral' ? 'Geral / sem loja' : v);
+  openSheet(() => {
+    const sel = regs.filter((r) => r.on);
+    return {
+      html: `<div class="sheet-t">Importar notas · ${regs.length}</div>
+        <div class="tiny">${esc(nomeArq)}</div>
+        ${filiais.map((f) => `<div class="field"><span class="lbl">${f ? 'Filial ' + esc(f) + ' é a loja' : 'Loja'}</span>${chips([...LOJAS, 'Geral'].map((v) => ({ v, label: lojaNome(v), on: mapa[f] === v })).map((c) => ({ ...c, v: f + '¦' + c.v })), 'impLj')}</div>`).join('')}
+        ${janelaCampo(d, 'Colocar na semana')}
+        <div class="field"><span class="lbl">Notas · ${sel.length} de ${regs.length} marcadas${regs.some((r) => r.dup) ? ` · ${regs.filter((r) => r.dup).length} já estão no app` : ""}</span>
+          <div class="imp-l">${regs.map((r) => `<button type="button" class="imp-r ${r.on ? 'on' : ''}" data-a="impTog" data-i="${r.i}" aria-pressed="${r.on}">
+            <span class="imp-ck">${r.on ? icon('check', 14) : ''}</span>
+            <span class="grow"><b>${esc(r.forn || '—')}</b><small>NF ${esc(r.nf || '—')}${r.emissao ? ' · ' + br(r.emissao) : ''}${r.cnpj ? ' · ' + esc(r.cnpj) : ''}${r.dup ? ' · <em>já está no app · não será importada</em>' : ''}</small></span>
+            <span class="imp-v">${r.valor ? brl(r.valor) : '—'}</span></button>`).join('')}</div></div>
+        <div class="actions"><button class="btn primary" data-a="impOk">Importar ${sel.length} ${sel.length === 1 ? 'nota' : 'notas'}</button></div>`,
+      on: {
+        impLj: (x) => { const [f, v] = x.v.split('¦'); mapa[f] = v; renderSheet(); },
+        impTog: (ds) => { const r = regs[ds.i]; if (r.dup) { toast('Essa nota já está no app'); return; } r.on = !r.on; renderSheet(); },
+        ...janelaOn(d),
+        impOk: () => {
+          const xs = regs.filter((r) => r.on); if (!xs.length) { toast('Marque ao menos uma nota'); return; }
+          update((s) => {
+            s.ocs = s.ocs || []; s.settings = s.settings || {};
+            s.settings.filialLoja = { ...(s.settings.filialLoja || {}), ...mapa };
+            s.fornOc = { ...fornecedoresDe(s) };
+            xs.forEach((r) => {
+              const campos = { forn: r.forn, cnpj: r.cnpj, num: '', nf: r.nf, emissao: r.emissao, valor: r.valor || '', itens: [], anexo: null, loja: mapa[r.filial] || 'Geral', mes: d.mes, sem: d.sem, prazo: prazoDe(d.mes, d.sem), obs: '' };
+              juntarForn(s.fornOc, campos);
+              s.ocs.push({ id: uid(), tipo: 'OC', status: 'aguardando', ...campos, entrada: '', criado: today() });
+            });
+          });
+          closeSheet(); toast(xs.length + (xs.length === 1 ? ' nota importada' : ' notas importadas'));
+        }
+      }
+    };
+  });
 }
 
 export function emissoesPendentes(l = 'Todos') { return nPend(l) + evPend(l).length + nOc(l); }
@@ -339,7 +429,7 @@ export function render() {
     const w = sel ? ws[sel - 1] : null;
     corpo = `${nav}
       ${janelas}
-      <div class="ocs-tit"><b>${w ? `Semana ${w.n} · ${DIAS[dow(w.ini)]} ${br(w.ini).slice(0, 5)} a ${DIAS[dow(w.fim)]} ${br(w.fim).slice(0, 5)}` : monthName(mk) + ' · mês todo'}</b><span class="grow"></span><button class="pill" data-a="codigos">${icon('search', 13)} Códigos salvos</button></div>
+      <div class="ocs-tit"><b>${w ? `Semana ${w.n} · ${DIAS[dow(w.ini)]} ${br(w.ini).slice(0, 5)} a ${DIAS[dow(w.fim)]} ${br(w.fim).slice(0, 5)}` : monthName(mk) + ' · mês todo'}</b><span class="grow"></span><label class="pill" data-a="importarLbl" title="Planilha do DocumentCenter (.xlsx ou .csv)">${icon('table', 13)} Importar planilha<input type="file" accept=".xlsx,.csv" data-ch="ocImport" hidden></label><button class="pill" data-a="codigos">${icon('search', 13)} Códigos salvos</button></div>
       ${lojas.filter((l) => l !== 'Geral' || porLj('Geral').length).map((l) => tabelaOc(l, porLj(l), mk, sel)).join('')}
       <div class="tiny mt8">Toque numa linha para editar. Os códigos de item ficam salvos no fornecedor, pelo CNPJ.</div>`;
   } else {
@@ -378,6 +468,14 @@ export function render() {
       new: () => abrir(null, mk),
       ocNew: (d) => abrirOc(null, mk, d.loja || (ui.loja !== 'Todos' ? ui.loja : 'Geral'), ui.aba === 'ocs' ? ui.semOc : undefined),
       ocSem: (d) => { ui.semOc = Number(d.v); refresh(); },
+      ocImport: (v, ds, el) => { const fl = el.files && el.files[0]; el.value = ''; if (fl) importarPlanilha(fl, mk, ui.semOc); },
+      ocVerNota: (d) => { const x = listaOc().find((y) => y.id === d.id); if (x && x.anexo) verAnexo(x.anexo); },
+      ocArq: async (v, ds, el) => {
+        const fl = el.files && el.files[0]; const x = listaOc().find((y) => y.id === ds.id); if (!fl || !x) return;
+        toast('Enviando a nota…');
+        try { const a = await salvarAnexo(fl, 'nota-' + (x.nf || x.forn || 'oc')); update((s) => { const y = s.ocs.find((z) => z.id === ds.id); if (y) y.anexo = a; }); toast('Nota anexada · ' + fl.name); }
+        catch (e) { toast(e.message); }
+      },
       ocOpen: (d) => abrirOc(d.id),
       ocEntrada: (d) => darEntrada(d.id),
       ocAutorizar: (d) => mudarStatus([d.id], 'autorizada'),
