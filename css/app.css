@@ -1931,3 +1931,19 @@ a.lnk-card { display: block; color: inherit; text-decoration: none; }
   .ocx-m th:first-child, .ocx-m td:first-child { position: static; box-shadow: none; }
   .ocx-wrap { overflow-x: hidden; }
 }
+.cat-novo { display: flex; flex-direction: column; gap: 6px; padding: 10px; margin-bottom: 10px; border-radius: 10px; border: 1px solid var(--line); background: rgba(79,139,240,.08); }
+.ocx-st { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 99px; font: inherit; font-size: 12px; font-weight: 800; cursor: pointer; white-space: nowrap; border: 1px solid transparent; }
+.ocx-st.ok { background: #1E8E4E; color: #fff; border-color: #1E8E4E; }
+.ocx-st.no { background: #FDECEC; color: #B42335; border-color: #F3B8BF; }
+.ocx-st:hover { filter: brightness(1.05); }
+.ocx-t .ocx-sc { white-space: nowrap; }
+.ocx-stm { margin-top: 5px; }
+.ocx-stm .ocx-st { font-size: 11px; padding: 3px 8px; }
+/* sugestões de código (discretas) */
+.sug-w { position: relative; }
+.sug { position: absolute; left: 0; right: 0; top: 100%; z-index: 30; margin-top: 2px; padding: 3px; border-radius: 8px; border: 1px solid var(--line); background: var(--card, #1E1F24); box-shadow: 0 6px 18px rgba(0,0,0,.35); display: flex; flex-direction: column; }
+.sug[hidden] { display: none; }
+.sug-i { display: flex; align-items: baseline; gap: 8px; padding: 5px 8px; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; font-size: 12px; text-align: left; cursor: pointer; min-width: 0; }
+.sug-i:hover, .sug-i:focus { background: rgba(79,139,240,.15); outline: none; }
+.sug-i b { flex: 0 0 auto; min-width: 42px; font-weight: 700; color: #4F8BF0; font-variant-numeric: tabular-nums; }
+.sug-i span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dim); }

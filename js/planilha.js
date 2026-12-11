@@ -81,7 +81,7 @@ function lerCsv(txt) {
 
 // Lê o arquivo escolhido e devolve as linhas (a primeira costuma ser o cabeçalho)
 export async function lerPlanilha(file) {
-  if (/\.csv$/i.test(file.name)) return lerCsv(await file.text());
+  if (/\.csv$/i.test(file.name)) return lerCsv((await file.text()).replace(/^\uFEFF/, ''));
   if (/\.xls$/i.test(file.name)) throw new Error('Salve a planilha como .xlsx (o formato .xls antigo não abre aqui)');
   if (typeof DecompressionStream === 'undefined') throw new Error('Este navegador não abre .xlsx. Atualize o iPhone ou use o computador.');
   return lerXlsx(await file.arrayBuffer());
