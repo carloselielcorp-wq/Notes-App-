@@ -1778,3 +1778,9 @@ body.janela-propria.j-max .jb { display: none; }
 .pl-tb .pl-i { width: 22px; text-align: center; background: #F5F5F5; color: #777; font-size: 11.5px; }
 .pl-st { font-weight: 700; }
 .pl-st.pl-ok { color: #137A3F; } .pl-st.pl-ag { color: #A86A00; } .pl-st.pl-no { color: #C21C43; }
+
+/* Menu: só nome e cargo (sem link para o perfil) */
+.sb-perfil-id { display: flex; flex-direction: column; gap: 2px; padding: 6px 8px; line-height: 1.25; min-width: 0; }
+.sb-perfil-id b { font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sb-perfil-id small { font-size: 12px; font-weight: 500; color: var(--side-sec, var(--dim)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+a.lnk-card { display: block; color: inherit; text-decoration: none; }

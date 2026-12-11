@@ -100,7 +100,7 @@ function ordemMenu() {
   return out;
 }
 // perfil (com o nome do usuário) no topo do menu, logo abaixo do nome do app
-const perfilItem = (r) => `<a class="sb-item sb-perfil ${r === 'perfil' ? 'on' : ''}" href="#/perfil" data-a="nav" draggable="false" style="--ic:${COR.perfil}" ${r === 'perfil' ? 'aria-current="page"' : ''}>${perfil.avatar('sb-av')}<span class="grow sb-pf-tx"><b>${esc(perfil.nomeMenu())}</b><small>${esc(get().user.cargo || 'Perfil e preferências')}</small></span>${icon('next', 14)}</a>`;
+const perfilItem = () => { const cg = get().user.cargo; return `<div class="sb-perfil-id"><b>${esc(perfil.nomeMenu())}</b>${cg ? `<small>${esc(cg)}</small>` : ""}</div>`; };
 function navHTML(r, gaveta) {
   const n = (v, warn) => (v ? `<span class="sb-n ${warn ? 'warn' : ''}">${v > 99 ? '99+' : v}</span>` : '');
   const it = (name, ic, label, right = '', arrasta = true) => `<a class="sb-item ${r === name || (name === 'pessoas' && PESSOAS.includes(r)) || (name === 'inicio' && r === 'dia') ? 'on' : ''}" href="#/${name}" data-a="nav" ${arrasta ? `data-menu="${name}"` : ''} draggable="false" style="--ic:${COR[name] || 'var(--dim)'}" ${r === name ? 'aria-current="page"' : ''}>${icon(ic, 16)}<span class="grow">${label}</span>${right}</a>`;

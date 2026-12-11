@@ -153,7 +153,7 @@ export function render() {
         ${reqs.map((r, i) => `<div class="item"><div class="main"><div class="ttl">${esc(r.text)}</div><div class="meta">${esc(r.date.split('-').reverse().join('/'))}</div></div><button class="ibtn" data-a="delReq" data-i="${i}" aria-label="Remover pedido">×</button></div>`).join('')
         + `<button class="btn block mt12" data-a="copyReq">Copiar lista para levar ao Claude</button>`}
       </section>` : ''}
-      <section class="card small">Seu nome, cargo e as preferências do app ficam na <a class="lnk" href="#/perfil">aba com o seu nome</a>, no menu.</section>
+      <a class="card small lnk-card" href="#/perfil">Seu nome, cargo e as preferências do app ficam em <b class="lnk">Perfil e preferências</b> ›</a>
       <section class="card"><div class="card-h"><span class="t">Outros</span></div>
         <button class="btn block mb8" data-a="sample">Carregar dados de exemplo</button>
         <button class="btn block danger" data-a="reset">Apagar todos os dados</button>
