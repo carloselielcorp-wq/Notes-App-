@@ -23,7 +23,7 @@ const numeros = (x) => [x.nf ? `<span class="em-tp">NF ${esc(x.nf)}</span>` : ''
 const rota = (x) => (x.de || x.para ? (x.de || '?') + ' → ' + (x.para || '?') : '');
 const nItens = (x) => ((x.itens || []).length ? (x.itens.length === 1 ? '1 item' : x.itens.length + ' itens') : '');
 const metaNota = (x) => [rota(x), nItens(x), x.forn, x.cnpj ? 'CNPJ ' + x.cnpj : '', Number(x.valor) ? brl(x.valor) : '', rota(x) ? '' : lojaTxt(x.loja)].filter(Boolean).join(' · ');
-const num = (v) => { const s = String(v ?? '').trim(); return Number(s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : s) || 0; };
+const num = (v) => { const s = String(v ?? '').trim(); return Number(s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : /^\d{1,3}(\.\d{3})+$/.test(s) ? s.replace(/\./g, '') : s) || 0; };
 const totalItens = (its) => (its || []).reduce((a, i) => a + num(i.qtd) * num(i.vu), 0);
 const dd = (s) => s.slice(8, 10);
 const DIAS = ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'];
@@ -161,109 +161,126 @@ function darEntrada(id) {
   comDesfazer('oc:' + id, `[data-a="ocEntrada"][data-id="${id}"]`, 'concluir', () => update((s) => { s.ocs.find((y) => y.id === id).entrada = today(); }), 'Entrada dada · ' + nomeOc(x));
 }
 
-function abrirOc(id, mkTela) {
+// ---------- Fornecedores das OCs (salvos pelo CNPJ, com os códigos de item usados) ----------
+// s.fornOc: { [cnpj só dígitos]: { cnpj, nome, cods: [{ cod, item }] } }
+const soDig = (v) => String(v || '').replace(/\D/g, '');
+function juntarForn(m, x) {
+  const k = soDig(x.cnpj); if (k.length < 11) return;
+  const f = m[k] || (m[k] = { cnpj: fmtCnpj(x.cnpj), nome: '', cods: [] });
+  f.cods = f.cods || [];
+  if ((x.forn || '').trim()) f.nome = x.forn.trim();
+  (x.itens || []).forEach((i) => {
+    const c = String(i.cod || '').trim(); if (!c) return;
+    const e = f.cods.find((y) => normT(y.cod) === normT(c));
+    if (e) { if (String(i.item || '').trim()) e.item = String(i.item).trim(); } else f.cods.push({ cod: c, item: String(i.item || '').trim() });
+  });
+}
+function fornecedoresDe(s) {
+  if (s.fornOc) return s.fornOc;
+  const m = {}; (s.ocs || []).forEach((x) => juntarForn(m, x)); return m;
+}
+const fornPorCnpj = (v) => { const k = soDig(v); return k.length >= 11 ? fornecedoresDe(get())[k] || null : null; };
+const fornPorNome = (v) => { const k = normT(v); return k ? Object.values(fornecedoresDe(get())).find((f) => normT(f.nome) === k) || null : null; };
+
+// Formulário de uma linha (OC / nota) — a loja e a semana já vêm da tela
+function abrirOc(id, mkTela, lojaIni, semIni) {
   const ex = id ? listaOc().find((x) => x.id === id) : null;
   const t = today();
   const mk0 = ex ? mesDe(ex) : mkTela || monthKey(t);
   const novoIt = () => ({ id: uid(), cod: '', item: '' });
-  const d = ex ? { forn: '', cnpj: '', tipo: 'OC', num: '', nf: '', loja: 'Geral', obs: '', ...ex, itens: (ex.itens || []).map((i) => ({ ...i })), status: stOc(ex), mes: mk0, sem: semNota(ex), passo: 2 }
-    : { forn: '', cnpj: '', tipo: 'OC', status: 'aguardando', num: '', nf: '', valor: '', loja: '', obs: '', itens: [novoIt()], mes: mk0, sem: mk0 === monthKey(t) ? semDe(t) : 1, passo: 1 };
+  const d = ex ? { forn: '', cnpj: '', num: '', nf: '', loja: 'Geral', obs: '', ...ex, itens: (ex.itens || []).map((i) => ({ ...i })), mes: mk0, sem: semNota(ex) }
+    : { forn: '', cnpj: '', tipo: 'OC', status: 'aguardando', num: '', nf: '', valor: '', loja: lojaIni || 'Geral', obs: '', itens: [novoIt()], mes: mk0, sem: semIni !== undefined ? semIni : (mk0 === monthKey(t) ? semDe(t) : 1) };
   if (!d.itens.length) d.itens.push(novoIt());
-  const hist = [...listaOc(), ...lista()];
-  const forns = [...new Set(hist.map((x) => (x.forn || '').trim()).filter(Boolean))].sort();
-  const cnpjDe = (f) => { const k = normT(f); const x = k && [...hist].reverse().find((y) => normT(y.forn) === k && y.cnpj); return x ? x.cnpj : ''; };
-  const itRow = (it, i) => `<div class="em-it-l1 oc-it"><input class="em-cod" data-in="itCod" data-i="${i}" list="cat-cod" value="${esc(it.cod)}" placeholder="Cód." maxlength="30" autocomplete="off" aria-label="Código do produto ${i + 1}"><input class="grow" data-in="itNome" data-i="${i}" list="cat-nome" value="${esc(it.item)}" placeholder="Produto (opcional)" maxlength="100" autocomplete="off" aria-label="Produto ${i + 1}">${d.itens.length > 1 ? `<button type="button" class="ibtn" data-a="itDel" data-i="${i}" aria-label="Tirar o código ${i + 1}">${icon('trash', 15)}</button>` : ''}</div>`;
+  const nomes = [...new Set([...Object.values(fornecedoresDe(get())).map((f) => f.nome), ...listaOc().map((x) => (x.forn || '').trim())].filter(Boolean))].sort();
   const lojaNome = (v) => (v === 'Geral' ? 'Geral / sem loja' : v);
-  openSheet(() => (d.passo === 1 ? {
-    html: `<div class="sheet-t">Nova linha · qual loja?</div>
-      <div class="tiny">Escolha a loja desta OC / nota.</div>
-      <div class="oc-lojas">${[...LOJAS, 'Geral'].map((v) => `<button type="button" class="oc-loja-b ${ui.loja === v ? 'on' : ''}" data-a="escLoja" data-v="${esc(v)}">${icon('store', 20)}<b>${esc(lojaNome(v))}</b></button>`).join('')}</div>`,
-    on: { escLoja: (x) => { d.loja = x.v; d.passo = 2; renderSheet(); setTimeout(() => document.getElementById('oc-f')?.focus(), 40); } }
-  } : {
-    html: `<div class="sheet-t">${ex ? 'Editar linha' : 'Nova linha'}</div>
-      <div class="field"><span class="lbl">Loja</span>${chips([...LOJAS, 'Geral'].map((v) => ({ v, label: lojaNome(v), on: d.loja === v })), 'lj')}</div>
-      <div class="field"><label for="oc-f">Fornecedor</label><input id="oc-f" data-in="forn" list="oc-forns" value="${esc(d.forn)}" placeholder="Nome do fornecedor" maxlength="80" autocomplete="off"><datalist id="oc-forns">${forns.map((f) => `<option value="${esc(f)}">`).join('')}</datalist></div>
-      <div class="field"><label for="oc-c">CNPJ</label><input id="oc-c" data-in="cnpj" inputmode="numeric" value="${esc(d.cnpj)}" placeholder="00.000.000/0000-00" maxlength="20"></div>
+  // códigos já usados com este fornecedor (pelo CNPJ)
+  const fornCods = () => {
+    const f = fornPorCnpj(d.cnpj) || fornPorNome(d.forn);
+    const usados = new Set(d.itens.map((i) => normT(i.cod)));
+    const cs = f ? (f.cods || []).filter((c) => !usados.has(normT(c.cod))) : [];
+    return cs.length ? `<div class="tiny">Códigos já usados com ${esc(f.nome || 'este fornecedor')} · toque para colocar</div><div class="ocf-cods">${cs.map((c) => `<button type="button" class="ocf-cod" data-a="usarFc" data-cod="${esc(c.cod)}" data-item="${esc(c.item || '')}"><b>${esc(c.cod)}</b>${c.item ? ' ' + esc(c.item) : ''}</button>`).join('')}</div>` : '';
+  };
+  const atualizaCods = () => { const el = document.getElementById('ocf-fc'); if (el) el.innerHTML = fornCods(); };
+  const itRow = (it, i) => `<div class="em-it-l1 oc-it"><input class="em-cod" data-in="itCod" data-i="${i}" list="cat-cod" value="${esc(it.cod)}" placeholder="Cód. item" maxlength="30" autocomplete="off" aria-label="Código do item ${i + 1}"><input class="grow" data-in="itNome" data-i="${i}" list="cat-nome" value="${esc(it.item)}" placeholder="Nome do item (opcional)" maxlength="100" autocomplete="off" aria-label="Item ${i + 1}">${d.itens.length > 1 ? `<button type="button" class="ibtn" data-a="itDel" data-i="${i}" aria-label="Tirar o código ${i + 1}">${icon('trash', 15)}</button>` : ''}</div>`;
+  openSheet(() => ({
+    html: `<div class="sheet-t">${ex ? 'Editar' : 'Nova linha'} · ${esc(lojaNome(d.loja))}</div>
+      <div class="field"><label for="oc-f">Fornecedor</label><input id="oc-f" data-in="forn" list="oc-forns" value="${esc(d.forn)}" placeholder="Nome do fornecedor" maxlength="80" autocomplete="off"><datalist id="oc-forns">${nomes.map((f) => `<option value="${esc(f)}">`).join('')}</datalist></div>
+      <div class="field"><label for="oc-c">CNPJ</label><input id="oc-c" data-in="cnpj" inputmode="numeric" value="${esc(d.cnpj)}" placeholder="00.000.000/0000-00" maxlength="20" autocomplete="off"></div>
       <div class="grid2"><div class="field"><label for="oc-nf">Nº da nota</label><input id="oc-nf" data-in="nf" value="${esc(d.nf)}" placeholder="Ex.: 12345" maxlength="30"></div>
         <div class="field"><label for="oc-v">Valor</label><input id="oc-v" data-in="valor" inputmode="decimal" value="${esc(String(d.valor || '').replace('.', ','))}" placeholder="Ex.: 1.250,00"></div></div>
-      <div class="field"><span class="lbl">OC ou requisição</span>${chips([{ v: 'OC', label: 'OC', on: d.tipo !== 'Req' }, { v: 'Req', label: 'Requisição', on: d.tipo === 'Req' }], 'tipo')}
-        <input id="oc-n" data-in="num" value="${esc(d.num)}" placeholder="Nº da ${d.tipo === 'Req' ? 'requisição' : 'OC'} · ex.: 4500123" maxlength="30" aria-label="Número da ${d.tipo === 'Req' ? 'requisição' : 'OC'}" style="margin-top:6px"></div>
-      <div class="field"><div class="between"><span class="lbl">Código do produto da nota</span><button type="button" class="pill" data-a="codigos" aria-expanded="${!!d.verCod}">${icon('search', 13)} ${d.verCod ? 'Fechar' : 'Códigos salvos'}</button></div>
-        ${d.verCod ? listaCat('usarCod', 'Toque num produto para usar o código.') : ''}
+      <div class="field"><span class="lbl">Cód. item</span>
+        <div id="ocf-fc">${fornCods()}</div>
         ${d.itens.map(itRow).join('')}
         <button type="button" class="add" data-a="itAdd">${icon('plus', 16)} Outro código</button>
-        <div class="tiny">O código fica salvo: da próxima vez, digite o código e o nome do produto vem sozinho (ou o contrário).</div>${datalistsCod()}</div>
+        <div class="tiny">Os códigos ficam salvos no fornecedor (pelo CNPJ) e aparecem da próxima vez.</div>${datalistsCod()}</div>
+      <div class="field"><label for="oc-n">OC</label><input id="oc-n" data-in="num" value="${esc(d.num)}" placeholder="Nº da OC · ex.: 4500123" maxlength="30"></div>
       ${janelaCampo(d, 'Semana')}
-      <div class="field"><span class="lbl">Status</span>${chips(Object.entries(STATUS_OC).map(([v, s]) => ({ v, label: s.ic + ' ' + s.l, on: d.status === v, color: v === 'autorizada' ? '#1E8E4E' : v === 'recusada' ? '#E0244F' : '#F2B630' })), 'st')}</div>
-      <div class="field"><label for="oc-o">Observações</label><input id="oc-o" data-in="obs" value="${esc(d.obs || '')}" placeholder="Pedido, contato…" maxlength="160"></div>
-      ${ex && ex.entrada ? `<div class="tiny">Entrada dada em ${br(ex.entrada)}</div>` : ''}
-      <div class="actions">${ex ? '<button class="btn danger" data-a="del">Excluir</button>' : ''}${ex && !ex.entrada ? '<button class="btn" data-a="entrada">Dar entrada</button>' : ''}<button class="btn primary" data-a="save">Salvar</button></div>`,
+      <div class="field"><span class="lbl">Loja</span>${chips([...LOJAS, 'Geral'].map((v) => ({ v, label: lojaNome(v), on: d.loja === v })), 'lj')}</div>
+      <div class="field"><label for="oc-o">Observações (opcional)</label><input id="oc-o" data-in="obs" value="${esc(d.obs || '')}" placeholder="Pedido, contato…" maxlength="160"></div>
+      <div class="actions">${ex ? '<button class="btn danger" data-a="del">Excluir</button>' : ''}<button class="btn primary" data-a="save">Salvar</button></div>`,
     on: {
-      forn: (v) => { d.forn = v; const c = cnpjDe(v); if (c && !String(d.cnpj || '').trim()) { d.cnpj = c; const el = document.getElementById('oc-c'); if (el) el.value = c; } },
-      cnpj: (v) => { d.cnpj = v; }, num: (v) => { d.num = v; }, nf: (v) => { d.nf = v; }, valor: (v) => { d.valor = v; }, obs: (v) => { d.obs = v; },
-      tipo: (x) => { d.tipo = x.v; renderSheet(); },
-      st: (x) => { d.status = x.v; renderSheet(); },
+      forn: (v) => { d.forn = v; const f = fornPorNome(v); if (f && !soDig(d.cnpj)) { d.cnpj = f.cnpj; const el = document.getElementById('oc-c'); if (el) el.value = f.cnpj; } atualizaCods(); },
+      cnpj: (v) => { d.cnpj = v; const f = fornPorCnpj(v); if (f && f.nome && !String(d.forn || '').trim()) { d.forn = f.nome; const el = document.getElementById('oc-f'); if (el) el.value = f.nome; } atualizaCods(); },
+      num: (v) => { d.num = v; }, nf: (v) => { d.nf = v; }, valor: (v) => { d.valor = v; }, obs: (v) => { d.obs = v; },
       lj: (x) => { d.loja = x.v; renderSheet(); },
       ...itensOn(d),
       itAdd: () => { d.itens.push(novoIt()); renderSheet(); setTimeout(() => document.querySelector(`#sheet [data-in="itCod"][data-i="${d.itens.length - 1}"]`)?.focus(), 30); },
       itDel: (ds) => { d.itens.splice(Number(ds.i), 1); renderSheet(); },
-      codigos: () => { d.verCod = !d.verCod; renderSheet(); if (d.verCod) setTimeout(() => document.getElementById('cat-busca')?.focus(), 30); },
-      busca: (v) => filtrarCat(v),
-      usarCod: (ds) => {
-        const e = catOrdenado()[ds.i]; if (!e) return;
+      usarFc: (ds) => {
         let it = d.itens.find((x) => !String(x.cod || '').trim() && !String(x.item || '').trim());
         if (!it) { it = novoIt(); d.itens.push(it); }
-        Object.assign(it, { cod: e.cod || '', item: e.item || '' });
-        d.verCod = false; renderSheet(); toast('Código colocado · ' + (e.cod ? e.cod + ' ' : '') + e.item);
+        Object.assign(it, { cod: ds.cod, item: ds.item || '' }); renderSheet();
       },
       ...janelaOn(d),
       del: () => { closeSheet(); comDesfazer('oc-del:' + id, `[data-id="${id}"]`, 'excluir', () => update((s) => { s.ocs = s.ocs.filter((y) => y.id !== id); }), 'Excluída · ' + nomeOc(ex)); },
-      entrada: () => { if (!salvar()) return; closeSheet(); darEntrada(id); },
       save: () => { if (salvar()) { closeSheet(); toast((ex ? 'Salvo' : 'Adicionada') + ' · ' + lojaNome(d.loja) + ' · ' + (d.sem ? 'semana ' + d.sem : 'mês todo')); } }
     }
   }));
+  setTimeout(() => { if (!ex) document.getElementById('oc-f')?.focus(); }, 60);
   function salvar() {
-    const itens = d.itens.map((i) => ({ id: i.id || uid(), cod: String(i.cod || '').trim(), item: String(i.item || '').trim(), qtd: String(i.qtd || '').trim(), un: String(i.un || '').trim() })).filter((i) => i.cod || i.item);
-    if (![d.forn, d.num, d.nf].some((v) => String(v || '').trim()) && !itens.length) { toast('Preencha o fornecedor, o nº da nota, a OC ou o código'); return false; }
+    const itens = d.itens.map((i) => ({ id: i.id || uid(), cod: String(i.cod || '').trim(), item: String(i.item || '').trim() })).filter((i) => i.cod || i.item);
+    if (![d.forn, d.cnpj, d.num, d.nf].some((v) => String(v || '').trim()) && !itens.length) { toast('Preencha o fornecedor, o CNPJ, a nota ou a OC'); return false; }
     update((s) => {
       s.ocs = s.ocs || [];
-      const campos = { forn: d.forn.trim(), cnpj: fmtCnpj(d.cnpj), tipo: d.tipo === 'Req' ? 'Req' : 'OC', status: d.status, num: d.num.trim(), nf: d.nf.trim(), valor: num(d.valor) || '', itens, loja: d.loja || 'Geral', mes: d.mes, sem: d.sem, prazo: prazoDe(d.mes, d.sem), obs: (d.obs || '').trim() };
+      const campos = { forn: d.forn.trim(), cnpj: fmtCnpj(d.cnpj), num: d.num.trim(), nf: d.nf.trim(), valor: num(d.valor) || '', itens, loja: d.loja || 'Geral', mes: d.mes, sem: d.sem, prazo: prazoDe(d.mes, d.sem), obs: (d.obs || '').trim() };
       guardarCodigos(s, itens, ex ? ex.itens || [] : []);
+      s.fornOc = { ...fornecedoresDe(s) };
+      juntarForn(s.fornOc, campos);
       if (ex) Object.assign(s.ocs.find((y) => y.id === id), campos);
-      else s.ocs.push({ id: uid(), ...campos, entrada: '', criado: today() });
+      else s.ocs.push({ id: uid(), tipo: 'OC', status: 'aguardando', ...campos, entrada: '', criado: today() });
     });
     return true;
   }
 }
 
-
-// Tabela das OCs/requisições para print (modelo planilha): Nº · Fornecedor · Loja · Status, sem valores
-// Separa os itens por loja (ordem: lojas cadastradas, depois Geral)
-function porLoja(itens) {
-  const ord = [...LOJAS, 'Geral'], m = new Map();
-  itens.forEach((x) => { const k = lojaTxt(x.loja) || 'Geral'; if (!m.has(k)) m.set(k, []); m.get(k).push(x); });
-  return [...m].sort((a, b) => (ord.indexOf(a[0]) + 1 || 99) - (ord.indexOf(b[0]) + 1 || 99));
-}
-function tabelaOc(G) {
-  const v = (x) => (Number(x.valor) ? brl(x.valor) : '—');
-  const st = (x) => x.entrada ? `<span class="oc-st ok">✓ Entrada ${br(x.entrada).slice(0, 5)}</span>` : `<span class="oc-st ${STATUS_OC[stOc(x)].c}">${STATUS_OC[stOc(x)].ic} ${stOc(x) === 'aguardando' ? 'Aguardando' : STATUS_OC[stOc(x)].l}</span>`;
-  const cods = (x) => (x.itens || []).filter((i) => i.cod || i.item).map((i) => `<span class="ocg-cod" title="${esc(i.item || '')}">${esc(i.cod || i.item)}</span>`).join('') || '—';
-  const linha = (x) => `<div class="ocg-r" data-a="ocOpen" data-id="${x.id}" data-k="oc" role="button" tabindex="0">
-      <div class="c-forn">${esc(x.forn || '—')}</div>
-      <div class="c-cnpj" data-l="CNPJ">${esc(x.cnpj || "—")}</div>
-      <div data-l="Nº nota">${esc(x.nf || '—')}</div>
-      <div class="c-val" data-l="Valor">${v(x)}</div>
-      <div data-l="${x.tipo === 'Req' ? 'Requisição' : 'OC'}">${x.tipo === 'Req' ? '<small>Req.</small> ' : ''}${esc(x.num || '—')}</div>
-      <div data-l="Cód.">${cods(x)}</div>
-      <div class="c-st">${st(x)}</div></div>`;
-  const cab = '<div class="ocg-h"><div>Fornecedor</div><div>CNPJ</div><div>Nº nota</div><div class="c-val">Valor</div><div>OC</div><div>Cód.</div><div>Status</div></div>';
-  return G.map((g) => {
-    const tot = g.itens.reduce((a, x) => a + (Number(x.valor) || 0), 0);
-    return `<section class="card ocw ${g.atual ? 'cur' : ''}">
-      <div class="ocw-h"><b>${esc(g.titulo)}</b>${g.atual ? '<span class="em-agora">esta semana</span>' : ''}<span class="grow"></span><span class="small">${g.itens.length ? g.itens.length + (g.itens.length === 1 ? ' nota' : ' notas') + (tot ? ' · ' + brl(tot) : '') : ''}</span></div>
-      ${g.itens.length ? `<div class="ocg">${cab}${porLoja(g.itens).map(([lj, its]) => `<div class="ocg-lj">${icon('store', 13)} ${esc(lj === 'Geral' ? 'Geral / sem loja' : lj)} <span>${its.length}</span></div>${its.map(linha).join('')}`).join('')}</div>` : '<div class="em-vazio">Nada nesta semana</div>'}
-    </section>`;
-  }).join('');
+// Tabelinha de uma loja na semana escolhida
+function tabelaOc(loja, itens, mk, sem) {
+  const tot = itens.reduce((a, x) => a + (Number(x.valor) || 0), 0);
+  const cods = (x) => (x.itens || []).filter((i) => i.cod || i.item).map((i) => `<span class="ocx-cod" title="${esc(i.item || '')}">${esc(i.cod || i.item)}</span>`).join('') || '<span class="ocx-nd">—</span>';
+  const nd = (v) => (String(v || '').trim() ? esc(v) : '<span class="ocx-nd">—</span>');
+  return `<section class="ocx">
+    <div class="ocx-h"><span class="ocx-lj">${icon('store', 16)} ${esc(loja === 'Geral' ? 'Geral / sem loja' : loja)}</span>
+      <span class="small">${itens.length ? itens.length + (itens.length === 1 ? ' nota' : ' notas') + (tot ? ' · ' + brl(tot) : '') : ''}</span><span class="grow"></span>
+      <button class="pill" data-a="ocNew" data-loja="${esc(loja)}">${icon('plus', 13)} Adicionar</button></div>
+    <div class="ocx-wrap"><table class="ocx-t ocx-d">
+      <thead><tr><th>Fornecedor</th><th>CNPJ</th><th>Nº nota</th><th class="num">Valor</th><th>Cód. item</th><th>OC</th></tr></thead>
+      <tbody>${itens.map((x) => `<tr data-a="ocOpen" data-id="${x.id}" data-k="oc" tabindex="0">
+        <td class="ocx-f">${nd(x.forn)}</td><td class="ocx-cnpj">${nd(x.cnpj)}</td><td>${nd(x.nf)}</td>
+        <td class="num">${Number(x.valor) ? brl(x.valor) : '<span class="ocx-nd">—</span>'}</td><td>${cods(x)}</td>
+        <td>${x.num ? `<span class="ocx-oc">${x.tipo === 'Req' ? 'Req. ' : ''}${esc(x.num)}</span>` : '<span class="ocx-nd">—</span>'}</td></tr>`).join('')
+        || '<tr class="ocx-vazio"><td colspan="6">Nada nesta semana. Toque em Adicionar.</td></tr>'}</tbody>
+      ${itens.length > 1 ? `<tfoot><tr><td colspan="3">Total</td><td class="num">${brl(tot)}</td><td colspan="2"></td></tr></tfoot>` : ''}
+    </table>
+    <table class="ocx-t ocx-m">
+      <thead><tr><th>Fornecedor<small>CNPJ</small></th><th>Nº nota<small>OC</small></th><th class="num">Valor<small>Cód. item</small></th></tr></thead>
+      <tbody>${itens.map((x) => `<tr data-a="ocOpen" data-id="${x.id}" data-k="oc">
+        <td><span class="ocx-f">${nd(x.forn)}</span><small class="ocx-cnpj">${nd(x.cnpj)}</small></td>
+        <td>${nd(x.nf)}<small>${x.num ? `<span class="ocx-oc">${x.tipo === 'Req' ? 'Req. ' : ''}${esc(x.num)}</span>` : '<span class="ocx-nd">—</span>'}</small></td>
+        <td class="num">${Number(x.valor) ? brl(x.valor) : '<span class="ocx-nd">—</span>'}<small>${cods(x)}</small></td></tr>`).join('')
+        || '<tr class="ocx-vazio"><td colspan="3">Nada nesta semana. Toque em Adicionar.</td></tr>'}</tbody>
+      ${itens.length > 1 ? `<tfoot><tr><td colspan="2">Total</td><td class="num">${brl(tot)}</td></tr></tfoot>` : ''}
+    </table>
+    </div></section>`;
 }
 
 export function emissoesPendentes(l = 'Todos') { return nPend(l) + evPend(l).length + nOc(l); }
@@ -310,54 +327,21 @@ export function render() {
         <div class="tlist">${feitas.map(linhaFeita).join('') || '<div class="empty">Nenhuma ainda.</div>'}</div></section>
       <button class="fab" data-a="new" aria-label="Nova nota ou OC">${icon('plus', 24)}<span class="fab-l">Nova nota / OC</span></button>`;
   } else if (ui.aba === 'ocs') {
-    ui.agr = 'semana';
-    const doMes = listaOc().filter((x) => naLoja(ui.loja, x) && mesDe(x) === mk);
-    const antigas = mk === cur ? listaOc().filter((x) => naLoja(ui.loja, x) && !x.entrada && mesDe(x) < cur) : [];
-    const ordOc = (a, b) => (!!a.entrada - !!b.entrada) || (a.forn || '').localeCompare(b.forn || '');
-    const linhaOc = (x) => {
-      const fimJ = x.prazo || prazoDe(mesDe(x), semNota(x));
-      const late = !x.entrada && fimJ < t;
-      const st = STATUS_OC[stOc(x)];
-      const meta = [nItens(x), Number(x.valor) ? brl(x.valor) : 'sem valor', ui.agr === 'semana' ? '' : 'semana ' + (semNota(x) || '—') + '/' + mesDe(x).slice(5, 7), x.obs].filter(Boolean).join(' · ');
-      return `<div class="tl tl-link ${x.entrada ? 'done' : ''}" data-a="ocOpen" data-id="${x.id}" data-k="oc">
-        <span class="dot" style="background:${x.entrada ? 'var(--green)' : late ? 'var(--red)' : 'var(--amber)'};margin:0 4px"></span>
-        <span class="tl-t">${tagOc(x)}${esc(nomeOc(x))}<span class="tl-m"><span class="oc-st ${st.c}">${st.ic} ${st.l}</span><span class="oc-lj">${icon('store', 11)} ${esc(lojaTxt(x.loja) || 'Geral')}</span>${esc(meta)}</span></span>
-        <span class="tl-d ${late ? 'late' : ''}">${x.entrada ? '✓ Entrada ' + br(x.entrada) : (late ? 'Atrasada · ' : 'Até ') + br(fimJ)}</span>
-        ${x.entrada ? '' : stOc(x) === 'aguardando' ? `<button class="pill" data-a="ocAutorizar" data-id="${x.id}">${icon('check', 13)} Autorizar</button>` : `<button class="pill" data-a="ocEntrada" data-id="${x.id}">${icon('check', 13)} Dar entrada</button>`}</div>`;
-    };
-    // resumo e ações do grupo: total, copiar a lista, autorizar todas e dar entrada em todas
-    const lote = (xs, g) => {
-      if (!xs.length) return '';
-      const tot = xs.reduce((a, x) => a + (Number(x.valor) || 0), 0), pend = xs.filter((x) => !x.entrada).length, aguard = xs.filter((x) => !x.entrada && stOc(x) === 'aguardando').length;
-      return `<div class="em-lote"><span>${xs.length} ${xs.length === 1 ? 'nota' : 'notas'} · <b>${brl(tot)}</b>${aguard ? ` · ${aguard} a autorizar` : ''}${pend ? ` · ${pend} sem entrada` : ' · todas com entrada ✓'}</span>
-        <button class="pill" data-a="ocCopiar" data-g="${esc(g)}">${icon('text', 13)} Copiar</button>${aguard > 1 ? `<button class="pill" data-a="ocAutLote" data-g="${esc(g)}">${icon('check', 13)} Autorizar todas</button>` : ''}${pend > 1 ? `<button class="pill" data-a="ocEntradaLote" data-g="${esc(g)}">${icon('check', 13)} Dar entrada em todas</button>` : ''}</div>`;
-    };
-    // grupos conforme "Agrupar por"
-    const todos = [...antigas, ...doMes];
-    const G = [];
-    Object.keys(grupos).forEach((k) => delete grupos[k]);
-    const add = (g, titulo, itens, atual = false, vazio = 'Nada nesta janela', mostrarVazio = false) => { if (itens.length || mostrarVazio) G.push({ g, titulo, itens: itens.sort(ordOc), atual, vazio }); };
-    if (ui.agr === 'semana') {
-      add('antigas', 'Ficaram de meses anteriores, sem entrada', antigas);
-      ws.forEach((w) => add('s' + w.n, rotSemLongo(w), doMes.filter((x) => semNota(x) === w.n), t >= w.ini && t <= w.fim, 'Nada nesta janela', true));
-      add('s0', 'Mês todo (sem semana definida)', doMes.filter((x) => !semNota(x)));
-    } else if (ui.agr === 'loja') {
-      ['Geral', ...LOJAS].forEach((l) => add('l:' + l, l === 'Geral' ? 'Geral / sem loja' : l, todos.filter((x) => (lojaTxt(x.loja) || 'Geral') === l)));
-    } else if (ui.agr === 'forn') {
-      [...new Set(todos.map((x) => (x.forn || '').trim()))].sort((a, b) => (a || '~').localeCompare(b || '~')).forEach((f) => add('f:' + f, f || 'Sem fornecedor', todos.filter((x) => (x.forn || '').trim() === f)));
-    } else {
-      add('st:aguardando', '⏳ Aguardando autorização', todos.filter((x) => !x.entrada && stOc(x) === 'aguardando'));
-      add('st:autorizada', '✓ Autorizadas, falta dar entrada', todos.filter((x) => !x.entrada && stOc(x) === 'autorizada'));
-      add('st:recusada', '✕ Recusadas', todos.filter((x) => !x.entrada && stOc(x) === 'recusada'));
-      add('st:entrada', 'Com entrada dada', todos.filter((x) => x.entrada));
-    }
-    G.forEach((x) => { grupos[x.g] = x.itens.map((y) => y.id); });
-    const totMes = doMes.reduce((a, x) => a + (Number(x.valor) || 0), 0);
+    // janela da semana escolhida (abre na semana de hoje) e uma tabelinha por loja
+    if (ui.semOcMes !== mk) { ui.semOc = mk === cur ? semDe(t) : 1; ui.semOcMes = mk; }
+    const doMes = listaOc().filter((x) => mesDe(x) === mk);
+    const sel = ui.semOc;
+    const daSem = doMes.filter((x) => (sel ? semNota(x) === sel : true));
+    const nSem = (n) => doMes.filter((x) => semNota(x) === n).length;
+    const janelas = `<div class="ocs-sem" role="group" aria-label="Janela da semana">${ws.map((w) => `<button class="${sel === w.n ? 'on' : ''}" data-a="ocSem" data-v="${w.n}" aria-pressed="${sel === w.n}"><b>Semana ${w.n}</b><small>${dd(w.ini)} a ${dd(w.fim)}${t >= w.ini && t <= w.fim ? ' · hoje' : ''}</small>${nSem(w.n) ? `<i>${nSem(w.n)}</i>` : ''}</button>`).join('')}<button class="${!sel ? 'on' : ''}" data-a="ocSem" data-v="0" aria-pressed="${!sel}"><b>Mês todo</b><small>${doMes.length} ${doMes.length === 1 ? 'nota' : 'notas'}</small></button></div>`;
+    const lojas = ui.loja === 'Todos' ? [...LOJAS, 'Geral'] : [ui.loja, 'Geral'];
+    const porLj = (l) => daSem.filter((x) => (lojaTxt(x.loja) || 'Geral') === l).sort((a, b) => (a.forn || '').localeCompare(b.forn || ''));
+    const w = sel ? ws[sel - 1] : null;
     corpo = `${nav}
-      <div class="oc-topo"><span class="small">${doMes.length} ${doMes.length === 1 ? 'nota' : 'notas'} em ${monthName(mk).toLowerCase()}${totMes ? ' · <b>' + brl(totMes) + '</b>' : ''}</span>
-        <span class="grow"></span><button class="pill" data-a="codigos">${icon('search', 13)} Códigos salvos · ${catalogo().length}</button><button class="btn primary" data-a="ocNew">${icon('plus', 16)} Nova linha</button></div>
-      ${tabelaOc(G)}
-      <div class="tiny mt8">Toque numa linha para editar, autorizar ou dar entrada. Segure (ou clique com o botão direito) para mudar o status rápido.</div>`;
+      ${janelas}
+      <div class="ocs-tit"><b>${w ? `Semana ${w.n} · ${DIAS[dow(w.ini)]} ${br(w.ini).slice(0, 5)} a ${DIAS[dow(w.fim)]} ${br(w.fim).slice(0, 5)}` : monthName(mk) + ' · mês todo'}</b><span class="grow"></span><button class="pill" data-a="codigos">${icon('search', 13)} Códigos salvos</button></div>
+      ${lojas.filter((l) => l !== 'Geral' || porLj('Geral').length).map((l) => tabelaOc(l, porLj(l), mk, sel)).join('')}
+      <div class="tiny mt8">Toque numa linha para editar. Os códigos de item ficam salvos no fornecedor, pelo CNPJ.</div>`;
   } else {
     const doMes = eventos(ui.loja).filter((e) => monthKey(e.data) === mk);
     const antigos = mk === cur ? eventos(ui.loja).filter((e) => !e.notaEmitida && monthKey(e.data) < cur) : [];
@@ -392,7 +376,8 @@ export function render() {
       next: () => { ui.mes = addMonths(mk, 1); refresh(); },
       hoje: () => { ui.mes = null; refresh(); },
       new: () => abrir(null, mk),
-      ocNew: () => abrirOc(null, mk),
+      ocNew: (d) => abrirOc(null, mk, d.loja || (ui.loja !== 'Todos' ? ui.loja : 'Geral'), ui.aba === 'ocs' ? ui.semOc : undefined),
+      ocSem: (d) => { ui.semOc = Number(d.v); refresh(); },
       ocOpen: (d) => abrirOc(d.id),
       ocEntrada: (d) => darEntrada(d.id),
       ocAutorizar: (d) => mudarStatus([d.id], 'autorizada'),

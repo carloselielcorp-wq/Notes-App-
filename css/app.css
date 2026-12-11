@@ -1853,3 +1853,56 @@ a.lnk-card { display: block; color: inherit; text-decoration: none; }
 .oc-loja-b { display: flex; align-items: center; gap: 12px; padding: 16px; border-radius: 12px; border: 1px solid var(--line); background: rgba(127,127,127,.08); color: inherit; font: inherit; font-size: 16px; cursor: pointer; text-align: left; }
 .oc-loja-b:hover, .oc-loja-b.on { border-color: var(--accent, #4F8BF0); background: rgba(79,139,240,.12); }
 .oc-it { margin-bottom: 6px; }
+
+/* ===== Aba OCs (refeita): janela da semana + tabelinha clara por loja ===== */
+.ocs-sem { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 8px; margin-bottom: 6px; scrollbar-width: thin; }
+.ocs-sem button { position: relative; flex: 0 0 auto; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; min-width: 96px; padding: 9px 12px; border-radius: 12px; border: 1px solid var(--line); background: rgba(127,127,127,.10); color: inherit; font: inherit; cursor: pointer; text-align: left; }
+.ocs-sem button b { font-size: 14px; }
+.ocs-sem button small { font-size: 11.5px; color: var(--dim); }
+.ocs-sem button i { position: absolute; top: -6px; right: -4px; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 99px; background: #2F6FEB; color: #fff; font-style: normal; font-size: 11.5px; font-weight: 800; line-height: 20px; text-align: center; }
+.ocs-sem button.on { background: #F5F7FA; color: #111827; border-color: #F5F7FA; }
+.ocs-sem button.on small { color: #4B5563; }
+.ocs-tit { display: flex; align-items: center; gap: 8px; margin: 4px 2px 10px; }
+.ocs-tit b { font-size: 16px; }
+.ocx { margin-bottom: 16px; }
+.ocx-h { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; margin: 0 2px 8px; }
+.ocx-lj { display: inline-flex; align-items: center; gap: 6px; font-size: 16px; font-weight: 800; }
+.ocx-lj svg { color: #4F8BF0; }
+.ocx-wrap { background: #FFFFFF; border: 1px solid #D5DAE1; border-radius: 14px; overflow: hidden; overflow-x: auto; box-shadow: 0 1px 3px rgba(0,0,0,.25); }
+.ocx-t { width: 100%; min-width: 640px; border-collapse: separate; border-spacing: 0; font-size: 13.5px; color: #1F2430; }
+.ocx-t th { background: #EEF2F7; color: #4A5568; font-size: 11.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; text-align: left; padding: 10px 12px; border-bottom: 1px solid #D5DAE1; white-space: nowrap; }
+.ocx-t td { padding: 11px 12px; border-bottom: 1px solid #E7EBF0; vertical-align: middle; }
+.ocx-t tbody tr:last-child td { border-bottom: 0; }
+.ocx-t tbody tr:nth-child(even) td { background: #F8FAFC; }
+.ocx-t tbody tr[data-a] { cursor: pointer; }
+.ocx-t tbody tr[data-a]:hover td { background: #EAF2FF; }
+.ocx-t .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ocx-t .ocx-f { font-weight: 700; color: #111827; }
+.ocx-t .ocx-cnpj { white-space: nowrap; font-variant-numeric: tabular-nums; color: #374151; }
+.ocx-nd { color: #A0A8B5; }
+.ocx-cod { display: inline-block; margin: 1px 4px 1px 0; padding: 1px 7px; border-radius: 6px; background: #E6EEFC; color: #1A4FB4; font-size: 12px; font-weight: 700; }
+.ocx-oc { display: inline-block; padding: 1px 8px; border-radius: 6px; background: #E5F5EA; color: #13663A; font-size: 12.5px; font-weight: 700; white-space: nowrap; }
+.ocx-t tfoot td { background: #EEF2F7; font-weight: 800; color: #111827; border-top: 1px solid #D5DAE1; padding: 10px 12px; }
+.ocx-vazio td { color: #6B7280; text-align: center; padding: 16px 12px; }
+.ocf-cods { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
+.ocf-cod { padding: 5px 10px; border-radius: 8px; border: 1px solid var(--line); background: rgba(79,139,240,.12); color: inherit; font: inherit; font-size: 13px; cursor: pointer; }
+.ocf-cod b { color: #4F8BF0; }
+@media (max-width: 600px) {
+  .ocx-t { min-width: 560px; font-size: 12.5px; }
+  .ocx-t th, .ocx-t td { padding: 8px 9px; }
+  .ocx-t th:first-child, .ocx-t td:first-child { position: sticky; left: 0; z-index: 1; background: #fff; box-shadow: 1px 0 0 #E7EBF0; }
+  .ocx-t th:first-child { background: #EEF2F7; }
+  .ocx-t tbody tr:nth-child(even) td:first-child { background: #F8FAFC; }
+}
+.ocx-m { display: none; }
+.ocx-t small { display: block; margin-top: 3px; font-size: 11.5px; font-weight: 500; color: #6B7280; }
+.ocx-t th small { font-size: 10px; font-weight: 700; color: #8A94A3; margin-top: 1px; }
+.ocx-m td { vertical-align: top; }
+.ocx-m .ocx-cod { font-size: 11px; margin-right: 3px; }
+@media (max-width: 600px) {
+  .ocx-d { display: none; }
+  .ocx-m { display: table; min-width: 0; font-size: 13px; }
+  .ocx-m th:first-child, .ocx-m td:first-child { position: static; box-shadow: none; }
+  .ocx-wrap { overflow-x: hidden; }
+}
+.ocx-t tfoot td, .ocx-t tfoot td:first-child { background: #EEF2F7; }
