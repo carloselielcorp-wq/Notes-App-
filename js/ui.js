@@ -155,11 +155,14 @@ function pick(el) {
   return screenH;
 }
 
+let downFora = false; // o clique começou no fundo escuro, fora da janela
 export function installEvents() {
+  document.addEventListener('pointerdown', (e) => { downFora = e.target.id === 'sheet-wrap'; }, true);
   document.addEventListener('click', (e) => {
-    // A janela de opções não fecha ao clicar fora (nem ao selecionar texto e soltar o mouse fora dela).
-    // Fecha só pelo X, por Cancelar/Salvar ou pela tecla Esc.
-    if (e.target.id === 'sheet-wrap') return;
+    // Clique normal fora da janela (apertar e soltar no fundo) fecha sem salvar.
+    // Selecionar texto dentro dela e soltar o mouse fora não fecha.
+
+    if (e.target.id === 'sheet-wrap') { if (downFora) closeSheet(); return; }
     if (e.target.id === 'drawer') { closeDrawer(); return; }
     const el = e.target.closest('[data-a]');
     if (!el) return;
