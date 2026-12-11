@@ -25,35 +25,54 @@ function mexer(i, fn) {
   });
 }
 
+// níveis de prioridade: cada item tem um (toque no selo para trocar); a coluna ordena Alta > Média > Baixa
+const NIV = { alta: ['Alta', 0], media: ['Média', 1], baixa: ['Baixa', 2] };
+const nivel = (x) => (NIV[x.nv] ? x.nv : 'media');
+const PROX = { alta: 'media', media: 'baixa', baixa: 'alta' };
+
 export function render() {
   const hoje = dow(today());
   const s = get();
   const ds = dias(s);
   const faltam = (d, i) => d.itens.filter((x) => !naRotina(s, i, x.t)).length;
-  const card = (d, i) => `<section class="card pr-dia ${i === hoje ? 'hoje' : ''}" data-dia="${i}">
-      <div class="pr-cab"><span class="pr-nome">${NOMES[i]}</span>${i === hoje ? '<span class="pr-hoje">Hoje</span>' : ''}
-        ${faltam(d, i) > 1 ? `<button class="lnk tiny pr-tudo" data-a="rotinaDia" data-i="${i}" title="Criar uma atividade semanal de ${NOMES[i].toLowerCase()} para cada prioridade">Pôr todas na rotina</button>` : ''}
-        <input class="pr-tema" value="${esc(d.tema)}" data-ch="tema" data-i="${i}" placeholder="Tema do dia · ex.: ${EX[i]}" maxlength="60" autocomplete="off" aria-label="Tema de ${NOMES[i]}"></div>
-      <div class="tlist">
-        ${d.itens.map((x, k) => `<div class="tl pr-it" data-id="${x.id}"><span class="pr-n">${k + 1}</span>
-          <input class="pr-t" value="${esc(x.t)}" data-ch="txt" data-i="${i}" data-id="${x.id}" maxlength="140" autocomplete="off" aria-label="Prioridade ${k + 1} de ${NOMES[i]}">
-          ${naRotina(s, i, x.t) ? `<span class="pr-rot on" title="Já está nas suas atividades semanais de ${NOMES[i].toLowerCase()}">${icon('check', 12)} na rotina</span>`
-            : `<button class="pr-rot" data-a="rotina" data-i="${i}" data-id="${x.id}" title="Criar como atividade semanal de ${NOMES[i].toLowerCase()} (aparece no Início toda ${NOMES[i].toLowerCase()})">${icon('plus', 12)} rotina</button>`}
-          ${k ? `<button class="ibtn pr-b" data-a="subir" data-i="${i}" data-id="${x.id}" title="Subir" aria-label="Subir">${icon('chev', 13)}</button>` : ''}
-          <button class="ibtn pr-b" data-a="tirar" data-i="${i}" data-id="${x.id}" title="Tirar" aria-label="Tirar">${icon('x', 13)}</button></div>`).join('')}
-        <label class="tl tl-add">${icon('plus', 15)}<input data-enter="add" data-i="${i}" placeholder="Adicionar prioridade" maxlength="140" autocomplete="off" aria-label="Nova prioridade de ${NOMES[i]}"></label>
-      </div></section>`;
-  const ordem = [0, 1, 2, 3, 4, 5, 6]; // segunda a domingo; o dia de hoje fica destacado
+  const conta = (d) => ['alta', 'media', 'baixa'].map((n) => [n, d.itens.filter((x) => nivel(x) === n).length]).filter(([, c]) => c);
+  const col = (d, i) => {
+    const itens = d.itens.map((x, k) => ({ x, k })).sort((a, b) => NIV[nivel(a.x)][1] - NIV[nivel(b.x)][1] || a.k - b.k);
+    return `<section class="prc ${i === hoje ? 'hoje' : ''}" data-dia="${i}">
+      <div class="prc-cab"><div class="prc-l1"><span class="prc-nome">${NOMES[i]}</span>${i === hoje ? '<span class="pr-hoje">Hoje</span>' : ''}<span class="grow"></span>
+        ${conta(d).map(([n, c]) => `<span class="prc-q n-${n}" title="${c} de prioridade ${NIV[n][0].toLowerCase()}">${c}</span>`).join('')}</div>
+        <input class="pr-tema" value="${esc(d.tema)}" data-ch="tema" data-i="${i}" placeholder="Tema · ex.: ${EX[i]}" maxlength="60" autocomplete="off" aria-label="Tema de ${NOMES[i]}"></div>
+      <div class="prc-l">
+        ${itens.map(({ x }) => { const n = nivel(x); return `<div class="prc-it n-${n}" data-id="${x.id}">
+          <div class="prc-top"><button class="prc-nv n-${n}" data-a="nivel" data-i="${i}" data-id="${x.id}" title="Toque para mudar a prioridade">${NIV[n][0]}</button><span class="grow"></span>
+            ${naRotina(s, i, x.t) ? `<span class="prc-rot on" title="Já está nas suas atividades semanais de ${NOMES[i].toLowerCase()}">${icon('check', 11)} rotina</span>`
+              : `<button class="prc-rot" data-a="rotina" data-i="${i}" data-id="${x.id}" title="Criar como atividade semanal de ${NOMES[i].toLowerCase()}">${icon('plus', 11)} rotina</button>`}
+            <button class="ibtn pr-b" data-a="tirar" data-i="${i}" data-id="${x.id}" title="Tirar" aria-label="Tirar">${icon('x', 12)}</button></div>
+          <textarea class="prc-t" rows="1" data-ch="txt" data-i="${i}" data-id="${x.id}" maxlength="140" aria-label="Prioridade de ${NOMES[i]}">${esc(x.t)}</textarea></div>`; }).join('')
+        || '<div class="prc-vz">Sem prioridades</div>'}
+      </div>
+      <label class="prc-add">${icon('plus', 14)}<input data-enter="add" data-i="${i}" placeholder="Adicionar" maxlength="140" autocomplete="off" aria-label="Nova prioridade de ${NOMES[i]}"></label>
+      ${faltam(d, i) > 1 ? `<button class="lnk tiny prc-tudo" data-a="rotinaDia" data-i="${i}" title="Criar uma atividade semanal de ${NOMES[i].toLowerCase()} para cada prioridade">Pôr todas na rotina</button>` : ''}
+    </section>`;
+  };
+  // ajusta a altura dos textos e, no celular, já mostra a coluna de hoje
+  setTimeout(() => {
+    document.querySelectorAll('.prc-t').forEach((t) => { t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; });
+    const g = document.querySelector('.prc-grid'), h = document.querySelector('.prc.hoje');
+    if (g && h && g.scrollWidth > g.clientWidth && !g.dataset.ok) { g.dataset.ok = 1; g.scrollLeft = h.offsetLeft - g.offsetLeft - 8; }
+  }, 0);
   return {
     html: `${header('Prioridades', 'O que é prioridade em cada dia da semana')}
-      <div class="pr-grid">${ordem.map((i) => card(ds[i], i)).join('')}</div>`,
+      <div class="prc-leg"><span class="prc-nv n-alta">Alta</span><span class="prc-nv n-media">Média</span><span class="prc-nv n-baixa">Baixa</span><span class="tiny">Toque no selo para mudar a prioridade</span></div>
+      <div class="prc-grid">${[0, 1, 2, 3, 4, 5, 6].map((i) => col(ds[i], i)).join('')}</div>`,
     on: {
       add: (v, d) => {
         const t = String(v || '').trim();
         if (!t) return;
-        mexer(Number(d.i), (dia) => { dia.itens.push({ id: uid(), t }); });
-        setTimeout(() => document.querySelector(`[data-dia="${d.i}"] .tl-add input`)?.focus(), 80);
+        mexer(Number(d.i), (dia) => { dia.itens.push({ id: uid(), t, nv: 'media' }); });
+        setTimeout(() => document.querySelector(`[data-dia="${d.i}"] .prc-add input`)?.focus(), 80);
       },
+      nivel: (d) => mexer(Number(d.i), (dia) => { const x = dia.itens.find((y) => y.id === d.id); if (x) x.nv = PROX[nivel(x)]; }),
       rotina: (d) => {
         const i = Number(d.i); const x = dias(get())[i].itens.find((y) => y.id === d.id); if (!x) return;
         update((st) => { porNaRotina(st, i, x.t); });
@@ -70,7 +89,6 @@ export function render() {
         if (!t) { mexer(Number(d.i), (dia) => { dia.itens = dia.itens.filter((x) => x.id !== d.id); }); return; }
         mexer(Number(d.i), (dia) => { const x = dia.itens.find((y) => y.id === d.id); if (x) x.t = t; });
       },
-      subir: (d) => mexer(Number(d.i), (dia) => { const k = dia.itens.findIndex((x) => x.id === d.id); if (k > 0) dia.itens.splice(k - 1, 0, dia.itens.splice(k, 1)[0]); }),
       tirar: (d) => comDesfazer('prio-del:' + d.id, `[data-id="${d.id}"]`, 'excluir', () => mexer(Number(d.i), (dia) => { dia.itens = dia.itens.filter((x) => x.id !== d.id); }), 'Prioridade tirada')
     }
   };
