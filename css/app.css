@@ -1761,3 +1761,20 @@ body.janela-propria.j-max .jb { display: none; }
 .oc-tb td { white-space: normal; overflow-wrap: anywhere; }
 .oc-tb th:nth-child(1) { width: 27%; } .oc-tb th:nth-child(2) { width: 15%; } .oc-tb th:nth-child(3) { width: 11%; }
 .oc-tb th:nth-child(4) { width: 13%; } .oc-tb th:nth-child(5) { width: 14%; } .oc-tb th:nth-child(6) { width: 20%; }
+
+/* Tabela de OCs/requisições em formato planilha (modelo 5) */
+.oc-print.pl { padding: 12px; border-radius: 6px; border: 1px solid #C9C9C9; }
+.pl-h { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 12px; margin-bottom: 10px; }
+.pl-h b { font-size: 16px; color: #111; } .pl-h span { font-size: 13px; color: #444; }
+.pl-w { overflow-x: auto; margin-bottom: 12px; }
+.pl-tb { width: 100%; border-collapse: collapse; font-size: 13px; color: #111; background: #fff; }
+.pl-tb th, .pl-tb td { border: 1px solid #BFBFBF; padding: 6px 7px; text-align: left; white-space: nowrap; }
+.pl-tb .pl-f { white-space: normal; width: 99%; }
+.pl-tb tr.pl-g th { white-space: normal; padding-top: 9px; }
+@media (max-width: 480px) { .oc-print.pl { padding: 8px; } .pl-tb { font-size: 12px; } .pl-tb th, .pl-tb td { padding: 5px 5px; } }
+.pl-tb th { background: #EFEFEF; font-weight: 700; color: #222; }
+.pl-tb tr.pl-g th { background: #fff; font-size: 13.5px; font-weight: 800; color: #111; }
+.pl-tb tr.pl-sg th { background: #E8F0FB; color: #0C447C; font-size: 12.5px; font-weight: 800; padding-left: 10px; }
+.pl-tb .pl-i { width: 22px; text-align: center; background: #F5F5F5; color: #777; font-size: 11.5px; }
+.pl-st { font-weight: 700; }
+.pl-st.pl-ok { color: #137A3F; } .pl-st.pl-ag { color: #A86A00; } .pl-st.pl-no { color: #C21C43; }

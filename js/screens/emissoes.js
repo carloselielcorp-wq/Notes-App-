@@ -132,29 +132,30 @@ function abrirOc(id, mkTela) {
 }
 
 
-// Tabela das OCs (para tirar print e mandar aos encarregados): um quadro por grupo, com total
+// Tabela das OCs/requisições para print (modelo planilha): Nº · Fornecedor · Loja · Status, sem valores
+// Separa os itens por loja (ordem: lojas cadastradas, depois Geral)
+function porLoja(itens) {
+  const ord = [...LOJAS, 'Geral'], m = new Map();
+  itens.forEach((x) => { const k = lojaTxt(x.loja) || 'Geral'; if (!m.has(k)) m.set(k, []); m.get(k).push(x); });
+  return [...m].sort((a, b) => (ord.indexOf(a[0]) + 1 || 99) - (ord.indexOf(b[0]) + 1 || 99));
+}
 function tabelaOc(G, mk) {
   const com = G.filter((g) => g.itens.length);
   if (!com.length) return '<div class="empty">Nenhuma OC ou requisição neste mês.</div>';
-  const geral = com.reduce((a, g) => a + g.itens.reduce((b, x) => b + (Number(x.valor) || 0), 0), 0);
-  const n = com.reduce((a, g) => a + g.itens.length, 0);
-  return `<div class="oc-print">
-    <div class="oc-print-h"><b>OCs e requisições · ${monthName(mk)} ${mk.slice(0, 4)}</b><span>${ui.loja === 'Todos' ? 'Todas as lojas' : esc(ui.loja)} · ${n} ${n === 1 ? 'nota' : 'notas'} · <b>${brl(geral)}</b></span></div>
-    ${com.map((g) => {
-      const tot = g.itens.reduce((a, x) => a + (Number(x.valor) || 0), 0);
-      return `<div class="oc-tb-g">${esc(g.titulo.replace(/^[⏳✓✕] /, ''))}</div>
-      <div class="oc-tb-w"><table class="oc-tb">
-        <thead><tr><th>Fornecedor</th><th>OC / Req.</th><th>Nº nota</th><th>Loja</th><th class="num">Valor</th><th>Status</th></tr></thead>
-        <tbody>${g.itens.map((x) => { const st = STATUS_OC[stOc(x)]; return `<tr>
-          <td><b>${esc(x.forn || '—')}</b></td>
-          <td>${x.tipo === 'Req' ? 'Req.' : 'OC'} ${esc(x.num || '—')}</td>
-          <td>${esc(x.nf || '—')}</td>
-          <td>${esc(lojaTxt(x.loja) || 'Geral')}</td>
-          <td class="num">${Number(x.valor) ? brl(x.valor) : '—'}</td>
-          <td>${x.entrada ? `<span class="oc-st ok">✓ Entrada ${br(x.entrada)}</span>` : `<span class="oc-st ${st.c}">${st.ic} ${st.l}</span>`}</td></tr>`; }).join('')}</tbody>
-        <tfoot><tr><td colspan="4">${g.itens.length} ${g.itens.length === 1 ? 'nota' : 'notas'}</td><td class="num">${brl(tot)}</td><td></td></tr></tfoot>
-      </table></div>`;
-    }).join('')}
+  const todos = com.flatMap((g) => g.itens);
+  const so = todos.every((x) => x.tipo === 'Req') ? 'Requisições' : todos.every((x) => x.tipo !== 'Req') ? 'OCs' : 'OCs e requisições';
+  const n = todos.length;
+  const cel = (x) => x.entrada ? `<td class="pl-st pl-ok">Entrada ${br(x.entrada).slice(0, 5)}</td>` : `<td class="pl-st pl-${STATUS_OC[stOc(x)].c}">${stOc(x) === 'aguardando' ? 'Aguardando' : STATUS_OC[stOc(x)].l}</td>`;
+  return `<div class="oc-print pl">
+    <div class="pl-h"><b>${so} · ${monthName(mk)} ${mk.slice(0, 4)}</b><span>${ui.loja === 'Todos' ? 'Todas as lojas' : esc(ui.loja)} · ${n} ${n === 1 ? 'item' : 'itens'}</span></div>
+    <div class="pl-w"><table class="pl-tb">
+      <thead><tr><th class="pl-i"></th><th>${so === 'OCs' ? 'OC' : so === 'Requisições' ? 'Req.' : 'Nº'}</th><th class="pl-f">Fornecedor</th><th>Status</th></tr></thead>
+      ${com.map((g) => `<tbody><tr class="pl-g"><th colspan="4">${esc(g.titulo.replace(/^[⏳✓✕] /, ''))}</th></tr>
+        ${porLoja(g.itens).map(([lj, its]) => `${ui.agr === 'loja' ? '' : `<tr class="pl-sg"><th colspan="4">${esc(lj)}</th></tr>`}
+        ${its.map((x, i) => `<tr><td class="pl-i">${i + 1}</td>
+          <td>${so === 'OCs e requisições' ? (x.tipo === 'Req' ? 'Req. ' : 'OC ') : ''}${esc(x.num || '—')}</td>
+          <td class="pl-f">${esc(x.forn || '—')}</td>${cel(x)}</tr>`).join('')}`).join('')}</tbody>`).join('')}
+    </table></div>
     <div class="oc-print-p">Gerado em ${br(today())}</div></div>`;
 }
 
@@ -245,7 +246,7 @@ export function render() {
     G.forEach((x) => { grupos[x.g] = x.itens.map((y) => y.id); });
     const totMes = doMes.reduce((a, x) => a + (Number(x.valor) || 0), 0);
     const agrupar = `<div class="oc-agr"><span class="small">Agrupar por</span><div class="seg" role="group" aria-label="Agrupar por">${[['semana', 'Semana'], ['loja', 'Loja'], ['forn', 'Fornecedor'], ['status', 'Status']].map(([v, l]) => `<button class="${ui.agr === v ? 'on' : ''}" data-a="ocAgr" data-v="${v}" aria-pressed="${ui.agr === v}">${l}</button>`).join('')}</div>
-      <div class="seg" role="group" aria-label="Ver como">${[[false, 'Lista'], [true, 'Tabela (para print)']].map(([v, l]) => `<button class="${!!ui.tabela === v ? 'on' : ''}" data-a="ocTab" data-v="${v ? 1 : ''}" aria-pressed="${!!ui.tabela === v}">${l}</button>`).join('')}</div></div>`;
+      <div class="seg" role="group" aria-label="Ver como">${[[false, 'Lista'], [true, 'Planilha (para print)']].map(([v, l]) => `<button class="${!!ui.tabela === v ? 'on' : ''}" data-a="ocTab" data-v="${v ? 1 : ''}" aria-pressed="${!!ui.tabela === v}">${l}</button>`).join('')}</div></div>`;
     corpo = `${nav}
       <section class="card"><div class="card-h"><span class="t">OCs e requisições de ${monthName(mk).toLowerCase()}</span><span class="small">${doMes.length}${totMes ? ' · ' + brl(totMes) : ''}</span></div>
         ${agrupar}
