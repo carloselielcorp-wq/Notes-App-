@@ -19,7 +19,11 @@ const nPend = (l = 'Todos') => lista().filter((x) => !x.emitida && naLoja(l, x))
 const nomeEv = (e) => e.nome || e.ticket || 'Evento sem nome';
 const fmtCnpj = (v) => { const d = String(v || '').replace(/\D/g, ''); return d.length === 14 ? d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5') : String(v || '').trim(); };
 const numeros = (x) => [x.nf ? `<span class="em-tp">NF ${esc(x.nf)}</span>` : '', x.oc ? `<span class="em-tp oc">OC ${esc(x.oc)}</span>` : ''].join('');
-const metaNota = (x) => [x.forn, x.cnpj ? 'CNPJ ' + x.cnpj : '', Number(x.valor) ? brl(x.valor) : '', lojaTxt(x.loja)].filter(Boolean).join(' · ');
+const rota = (x) => (x.de || x.para ? (x.de || '?') + ' → ' + (x.para || '?') : '');
+const nItens = (x) => ((x.itens || []).length ? (x.itens.length === 1 ? '1 item' : x.itens.length + ' itens') : '');
+const metaNota = (x) => [rota(x), nItens(x), x.forn, x.cnpj ? 'CNPJ ' + x.cnpj : '', Number(x.valor) ? brl(x.valor) : '', rota(x) ? '' : lojaTxt(x.loja)].filter(Boolean).join(' · ');
+const num = (v) => { const s = String(v ?? '').trim(); return Number(s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : s) || 0; };
+const totalItens = (its) => (its || []).reduce((a, i) => a + num(i.qtd) * num(i.vu), 0);
 const dd = (s) => s.slice(8, 10);
 const DIAS = ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'];
 
@@ -67,13 +71,13 @@ export function render() {
       const meta = metaNota(x);
       return `<div class="tl tl-link" data-a="open" data-id="${x.id}" data-k="n">
         <span class="dot" style="background:${late ? 'var(--red)' : 'var(--amber)'};margin:0 4px"></span>
-        <span class="tl-t">${numeros(x)}${esc(x.t || x.forn || 'Sem descrição')}${meta ? `<span class="tl-m">${esc(meta)}</span>` : ''}</span>
+        <span class="tl-t">${numeros(x)}${esc(x.t || x.forn || rota(x) || 'Sem descrição')}${meta ? `<span class="tl-m">${esc(meta)}</span>` : ''}</span>
         <span class="tl-d ${late ? 'late' : 'soon'}">${late ? 'Atrasada · ' : 'Até '}${br(fimJ)}</span>
         <button class="pill" data-a="emitir" data-id="${x.id}" data-k="n">${icon('check', 13)} Emitida</button></div>`;
     };
     const linhaFeita = (x) => `<div class="tl tl-link done" data-a="open" data-id="${x.id}" data-k="n">
         <span class="dot" style="background:var(--green);margin:0 4px"></span>
-        <span class="tl-t">${numeros(x)}${esc(x.t || x.forn || 'Sem descrição')}<span class="tl-m">${esc(metaNota(x))}</span></span>
+        <span class="tl-t">${numeros(x)}${esc(x.t || x.forn || rota(x) || 'Sem descrição')}<span class="tl-m">${esc(metaNota(x))}</span></span>
         <span class="tl-d">Emitida ${br(x.emitida)}</span></div>`;
     const mesTodo = pend.filter((x) => !semNota(x));
     corpo = `${nav}
@@ -134,11 +138,27 @@ export function render() {
         }
         const x = lista().find((y) => y.id === id); if (!x) return null;
         return [{ label: 'Abrir / editar', icone: 'pencil', fn: () => abrir(id) },
+          { label: 'Copiar dados da nota', icone: 'text', fn: () => copiar(x) },
           x.emitida ? { label: 'Voltar para pendente', icone: 'back', fn: () => update((s) => { s.emissoes.find((y) => y.id === id).emitida = ''; }) } : { label: 'Marcar como emitida', icone: 'check', fn: () => emitir(id, 'n') },
           '-', { label: 'Excluir', icone: 'trash', perigo: true, fn: () => comDesfazer('emi-del:' + id, `[data-id="${id}"]`, 'excluir', () => update((s) => { s.emissoes = s.emissoes.filter((y) => y.id !== id); }), 'Excluída · ' + (x.t || x.forn || '')) }];
       }
     }
   };
+}
+
+// Texto da nota para colar no sistema, no e-mail ou no WhatsApp
+function copiar(x) {
+  const L = [x.t || x.forn || 'Nota', x.nf ? 'Nº da nota: ' + x.nf : '', x.oc ? 'Nº da OC: ' + x.oc : '', rota(x) ? 'Transferência: ' + rota(x) : '',
+    x.forn ? 'Fornecedor: ' + x.forn : '', x.cnpj ? 'CNPJ: ' + x.cnpj : '', Number(x.valor) ? 'Valor: ' + brl(x.valor) : ''].filter(Boolean);
+  if ((x.itens || []).length) {
+    L.push('', 'Itens:');
+    x.itens.forEach((i, n) => L.push(`${n + 1}. ${i.cod ? '[' + i.cod + '] ' : ''}${i.item}${i.qtd ? ' · ' + i.qtd + (i.un ? ' ' + i.un : '') : ''}${num(i.vu) ? ' · ' + brl(num(i.vu)) + ' cada' : ''}`));
+  }
+  if (x.obs) L.push('', 'Obs.: ' + x.obs);
+  const txt = L.join('\n');
+  const ok = () => toast('Dados da nota copiados');
+  const reserva = () => { const a = document.createElement('textarea'); a.value = txt; document.body.appendChild(a); a.select(); try { document.execCommand('copy'); ok(); } catch (e) { toast('Não consegui copiar'); } a.remove(); };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(ok, reserva); else reserva();
 }
 
 function emitir(id, k) {
@@ -156,10 +176,17 @@ function abrir(id, mkTela) {
   const t = today();
   // janela padrão: a semana de hoje (no mês atual) ou a semana 1 (em outro mês)
   const mk0 = ex ? mesDe(ex) : mkTela || monthKey(t);
-  const d = ex ? { nf: '', oc: '', forn: '', cnpj: '', loja: 'Geral', ...ex, mes: mk0, sem: semNota(ex) } : { t: '', nf: '', oc: '', valor: '', forn: '', cnpj: '', loja: ui.loja !== 'Todos' ? ui.loja : 'Geral', mes: mk0, sem: mk0 === monthKey(t) ? semDe(t) : 1, obs: '' };
+  const d = ex ? { nf: '', oc: '', forn: '', cnpj: '', loja: 'Geral', de: '', para: '', ...ex, itens: (ex.itens || []).map((i) => ({ ...i })), mes: mk0, sem: semNota(ex) } : { t: '', nf: '', oc: '', valor: '', forn: '', cnpj: '', loja: ui.loja !== 'Todos' ? ui.loja : 'Geral', de: '', para: '', itens: [], mes: mk0, sem: mk0 === monthKey(t) ? semDe(t) : 1, obs: '' };
+  const novoItem = () => ({ id: uid(), cod: '', item: '', qtd: '', un: '', vu: '' });
+  const focar = (sel) => setTimeout(() => document.querySelector(sel)?.focus(), 30);
   openSheet(() => {
     const ws = semanasDoMes(d.mes);
     if (d.sem > ws.length) d.sem = ws.length;
+    const tot = totalItens(d.itens);
+    const itemRow = (it, i) => `<div class="em-it">
+        <div class="em-it-l1"><span class="em-it-n">${i + 1}</span><input class="em-cod" data-in="itCod" data-i="${i}" value="${esc(it.cod)}" placeholder="Código" maxlength="30" aria-label="Código do item ${i + 1}"><input class="grow" data-in="itNome" data-i="${i}" value="${esc(it.item)}" placeholder="Item" maxlength="100" aria-label="Item ${i + 1}"></div>
+        <div class="em-it-l2"><input data-in="itQtd" data-i="${i}" inputmode="decimal" value="${esc(it.qtd)}" placeholder="Qtd" aria-label="Quantidade"><input data-in="itUn" data-i="${i}" value="${esc(it.un)}" placeholder="Un (cx, kg…)" maxlength="10" aria-label="Unidade"><input data-in="itVu" data-i="${i}" data-enter="itAdd" inputmode="decimal" value="${esc(it.vu)}" placeholder="Valor unit." aria-label="Valor unitário">
+          <button type="button" class="ibtn" data-a="itDel" data-i="${i}" aria-label="Tirar o item ${i + 1}">${icon('trash', 15)}</button></div></div>`;
     return {
       html: `<div class="sheet-t">${ex ? 'Nota / OC' : 'Nova nota / OC'}</div>
       <div class="field"><label for="em-t">Descrição</label><input id="em-t" data-in="t" value="${esc(d.t || '')}" placeholder="Do que é? · ex.: Embalagens, manutenção do freezer" maxlength="120"></div>
@@ -168,6 +195,13 @@ function abrir(id, mkTela) {
       <div class="grid2"><div class="field"><label for="em-v">Valor</label><input id="em-v" data-in="valor" inputmode="decimal" value="${esc(String(d.valor || '').replace('.', ','))}" placeholder="Ex.: 1.250,00"></div>
         <div class="field"><label for="em-c">CNPJ do fornecedor</label><input id="em-c" data-in="cnpj" inputmode="numeric" value="${esc(d.cnpj)}" placeholder="00.000.000/0000-00" maxlength="20"></div></div>
       <div class="field"><label for="em-f">Fornecedor (opcional)</label><input id="em-f" data-in="forn" value="${esc(d.forn)}" placeholder="Nome do fornecedor" maxlength="80"></div>
+      <div class="field"><span class="lbl">Transferência (opcional) · de qual loja para qual loja</span>
+        <div class="em-rota"><input id="em-de" data-in="de" list="em-lojas" value="${esc(d.de)}" placeholder="De · ex.: Parnamirim" maxlength="60" aria-label="De qual loja"><span aria-hidden="true">→</span><input id="em-para" data-in="para" list="em-lojas" value="${esc(d.para)}" placeholder="Para · ex.: Lagoa Mall" maxlength="60" aria-label="Para qual loja"></div>
+        <datalist id="em-lojas">${LOJAS.map((l) => `<option value="${esc(l)}">`).join('')}</datalist></div>
+      <div class="field"><span class="lbl">Itens da nota${d.itens.length ? ' · ' + d.itens.length : ''}</span>
+        ${d.itens.map(itemRow).join('')}
+        <button type="button" class="add" data-a="itAdd">${icon('plus', 16)} Adicionar item</button>
+        ${tot ? `<div class="tiny em-tot">Total dos itens: <b>${brl(tot)}</b>${String(d.valor || '').trim() ? '' : ' · vira o valor da nota'}</div>` : ''}</div>
       <div class="field"><span class="lbl">Janela da nota</span>
         <div class="between em-mes"><button type="button" class="ibtn" data-a="mAnt" aria-label="Mês anterior">${icon('back', 16)}</button><b>${monthName(d.mes)} ${d.mes.slice(0, 4)}</b><button type="button" class="ibtn" data-a="mProx" aria-label="Próximo mês">${icon('next', 16)}</button></div>
         ${chips([...ws.map((w) => ({ v: String(w.n), label: `Semana ${w.n} · ${dd(w.ini)} a ${dd(w.fim)}`, on: d.sem === w.n })), { v: '0', label: 'Mês todo', on: !d.sem }], 'sem')}
@@ -178,6 +212,11 @@ function abrir(id, mkTela) {
       <div class="actions">${ex ? '<button class="btn danger" data-a="del">Excluir</button>' : ''}${ex && !ex.emitida ? '<button class="btn" data-a="emit">Marcar como emitida</button>' : ''}<button class="btn primary" data-a="save">Salvar</button></div>`,
       on: {
         t: (v) => { d.t = v; }, nf: (v) => { d.nf = v; }, oc: (v) => { d.oc = v; }, valor: (v) => { d.valor = v; }, cnpj: (v) => { d.cnpj = v; }, forn: (v) => { d.forn = v; }, obs: (v) => { d.obs = v; },
+        de: (v) => { d.de = v; }, para: (v) => { d.para = v; },
+        itCod: (v, ds) => { d.itens[ds.i].cod = v; }, itNome: (v, ds) => { d.itens[ds.i].item = v; }, itQtd: (v, ds) => { d.itens[ds.i].qtd = v; },
+        itUn: (v, ds) => { d.itens[ds.i].un = v; }, itVu: (v, ds) => { d.itens[ds.i].vu = v; },
+        itAdd: () => { d.itens.push(novoItem()); renderSheet(); focar(`#sheet [data-in="itCod"][data-i="${d.itens.length - 1}"]`); },
+        itDel: (ds) => { d.itens.splice(Number(ds.i), 1); renderSheet(); },
         lj: (x) => { d.loja = x.v; renderSheet(); },
         sem: (x) => { d.sem = Number(x.v); renderSheet(); },
         mAnt: () => { d.mes = addMonths(d.mes, -1); renderSheet(); },
@@ -190,11 +229,12 @@ function abrir(id, mkTela) {
   });
   setTimeout(() => { if (!ex) document.getElementById('em-t')?.focus(); }, 60);
   function salvar() {
-    if (![d.t, d.nf, d.oc, d.forn].some((v) => String(v || '').trim())) { toast('Preencha a descrição, o nº da nota ou o nº da OC'); return false; }
-    const valor = Number(String(d.valor || '').replace(/\./g, '').replace(',', '.')) || '';
+    const itens = d.itens.map((i) => ({ id: i.id || uid(), cod: String(i.cod || '').trim(), item: String(i.item || '').trim(), qtd: String(i.qtd || '').trim(), un: String(i.un || '').trim(), vu: String(i.vu || '').trim() })).filter((i) => i.cod || i.item);
+    if (![d.t, d.nf, d.oc, d.forn, d.de, d.para].some((v) => String(v || '').trim()) && !itens.length) { toast('Preencha a descrição, o nº da nota, o nº da OC ou os itens'); return false; }
+    const valor = num(d.valor) || totalItens(itens) || '';
     update((s) => {
       s.emissoes = s.emissoes || [];
-      const campos = { t: (d.t || '').trim(), nf: d.nf.trim(), oc: d.oc.trim(), valor, forn: d.forn.trim(), cnpj: fmtCnpj(d.cnpj), loja: d.loja, mes: d.mes, sem: d.sem, prazo: prazoDe(d.mes, d.sem), obs: (d.obs || '').trim() };
+      const campos = { t: (d.t || '').trim(), nf: d.nf.trim(), oc: d.oc.trim(), valor, forn: d.forn.trim(), de: d.de.trim(), para: d.para.trim(), itens, cnpj: fmtCnpj(d.cnpj), loja: d.loja, mes: d.mes, sem: d.sem, prazo: prazoDe(d.mes, d.sem), obs: (d.obs || '').trim() };
       if (ex) Object.assign(s.emissoes.find((y) => y.id === id), campos);
       else s.emissoes.push({ id: uid(), ...campos, emitida: '', criado: today() });
     });

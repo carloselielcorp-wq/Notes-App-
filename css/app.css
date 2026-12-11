@@ -1717,3 +1717,16 @@ body.janela-propria.j-max .jb { display: none; }
 .em-mes { margin: 2px 0 6px; }
 /* Telas com o botão flutuante (Nova nota, Nova compra, Nova manutenção…): espaço no fim para nada ficar escondido atrás dele */
 #main:has(> .fab) { padding-bottom: calc(150px + var(--safe-b)) !important; }
+/* Emissões: transferência e itens da nota */
+.em-rota { display: flex; align-items: center; gap: 8px; }
+.em-rota input { flex: 1; min-width: 0; }
+.em-rota span { font-weight: 700; color: var(--muted); }
+.em-it { padding: 8px; margin-bottom: 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--card2); display: flex; flex-direction: column; gap: 6px; }
+.em-it-l1, .em-it-l2 { display: flex; gap: 6px; align-items: center; }
+.em-it input { min-width: 0; min-height: 34px; font-size: 13.5px; }
+.em-it-n { width: 18px; text-align: center; font-weight: 700; font-size: 12px; color: var(--muted); flex-shrink: 0; }
+.em-cod { width: 96px; flex-shrink: 0; font-variant-numeric: tabular-nums; }
+.em-it-l1 .grow { flex: 1; }
+.em-it-l2 { padding-left: 24px; }
+.em-it-l2 input { flex: 1; }
+.em-tot { margin-top: 6px; color: var(--text); }
