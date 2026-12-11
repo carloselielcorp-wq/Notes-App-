@@ -398,6 +398,44 @@ function tabelaOc(loja, itens, mk, sem) {
     </div></section>`;
 }
 
+// Tabelinha de notas de uma loja (mesmo modelo das OCs)
+function tabelaNota(loja, itens, t, comAdd = true, titulo) {
+  const tot = itens.reduce((a, x) => a + (Number(x.valor) || 0), 0);
+  const nd = (v) => (String(v || '').trim() ? esc(v) : '<span class="ocx-nd">—</span>');
+  const desc = (x) => esc(x.t || x.forn || rota(x) || 'Sem descrição');
+  const sub = (x) => esc([x.t && x.forn ? x.forn : '', rota(x), nItens(x)].filter(Boolean).join(' · '));
+  const prazo = (x) => x.prazo || prazoDe(mesDe(x), semNota(x));
+  const st = (x) => {
+    if (x.emitida) return `<button class="ocx-st ok" data-a="nEmit" data-id="${x.id}" title="Emitida em ${br(x.emitida)} · toque para voltar a pendente">${icon('check', 12)} Emitida</button>`;
+    const late = prazo(x) < t;
+    return `<button class="ocx-st ${late ? 'no' : 'pd'}" data-a="nEmit" data-id="${x.id}" title="Toque quando emitir">${late ? 'Atrasada' : 'Pendente'}</button>`;
+  };
+  const oc = (x) => (x.oc ? `<span class="ocx-oc">OC ${esc(x.oc)}</span>` : '<span class="ocx-nd">—</span>');
+  const nome = titulo || (loja === 'Geral' ? 'Geral / sem loja' : loja);
+  return `<section class="ocx">
+    <div class="ocx-h"><span class="ocx-lj">${icon('store', 15)} ${esc(nome)}</span>
+      <span class="small">${itens.length ? itens.length + (itens.length === 1 ? ' nota' : ' notas') + (tot ? ' · ' + brl(tot) : '') : ''}</span><span class="grow"></span>
+      ${comAdd ? `<button class="pill" data-a="nNew" data-loja="${esc(loja)}">${icon('plus', 13)} Adicionar</button>` : ''}</div>
+    <div class="ocx-wrap"><table class="ocx-t ocx-d">
+      <thead><tr><th>Descrição</th><th>CNPJ</th><th>Nº nota</th><th>OC</th><th class="num">Valor</th><th>Prazo</th><th>Status</th></tr></thead>
+      <tbody>${itens.map((x) => `<tr data-a="open" data-id="${x.id}" data-k="n" tabindex="0">
+        <td><span class="ocx-f">${desc(x)}</span>${sub(x) ? `<small>${sub(x)}</small>` : ''}</td><td class="ocx-cnpj">${nd(x.cnpj)}</td><td class="ocx-dt">${nd(x.nf)}</td><td>${oc(x)}</td>
+        <td class="num">${Number(x.valor) ? brl(x.valor) : '<span class="ocx-nd">—</span>'}</td><td class="ocx-dt">${br(prazo(x)).slice(0, 5)}</td><td class="ocx-sc">${st(x)}</td></tr>`).join('')
+        || '<tr class="ocx-vazio"><td colspan="7">Nada nesta semana. Toque em Adicionar.</td></tr>'}</tbody>
+      ${itens.length > 1 ? `<tfoot><tr><td colspan="4">Total</td><td class="num">${brl(tot)}</td><td colspan="2"></td></tr></tfoot>` : ''}
+    </table>
+    <table class="ocx-t ocx-m">
+      <thead><tr><th>Descrição<small>CNPJ</small></th><th>Nº nota<small>OC · prazo</small></th><th class="num">Valor</th></tr></thead>
+      <tbody>${itens.map((x) => `<tr data-a="open" data-id="${x.id}" data-k="n">
+        <td><span class="ocx-f">${desc(x)}</span><small class="ocx-cnpj">${nd(x.cnpj)}</small><div class="ocx-stm">${st(x)}</div></td>
+        <td>${nd(x.nf)}<small>${x.oc ? `<span class="ocx-oc">OC ${esc(x.oc)}</span> ` : ''}até ${br(prazo(x)).slice(0, 5)}</small></td>
+        <td class="num">${Number(x.valor) ? brl(x.valor) : '<span class="ocx-nd">—</span>'}</td></tr>`).join('')
+        || '<tr class="ocx-vazio"><td colspan="3">Nada nesta semana. Toque em Adicionar.</td></tr>'}</tbody>
+      ${itens.length > 1 ? `<tfoot><tr><td colspan="2">Total</td><td class="num">${brl(tot)}</td></tr></tfoot>` : ''}
+    </table>
+    </div></section>`;
+}
+
 // ---------- Importar planilha de notas (ex.: DocumentCenter - DFE) ----------
 // Lê Nome Emitente, CNPJ Emitente, Número Documento, Data de Emissão, Valor Total e Código Filial.
 const semAcento = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
@@ -487,34 +525,24 @@ export function render() {
   let corpo;
 
   if (ui.aba === 'notas') {
-    const doMes = lista().filter((x) => naLoja(ui.loja, x) && mesDe(x) === mk);
-    const pend = doMes.filter((x) => !x.emitida).sort((a, b) => (a.prazo || '9').localeCompare(b.prazo || '9'));
+    // janela da semana escolhida (abre na semana de hoje) e uma tabelinha por loja, como nas OCs
+    if (ui.semNMes !== mk) { ui.semN = mk === cur ? semDe(t) : 1; ui.semNMes = mk; }
+    const sel = ui.semN;
+    const doMes = lista().filter((x) => mesDe(x) === mk);
+    const daSem = doMes.filter((x) => (sel ? semNota(x) === sel : true));
+    const nSem = (n) => doMes.filter((x) => semNota(x) === n && !x.emitida).length;
     const antigas = mk === cur ? lista().filter((x) => naLoja(ui.loja, x) && !x.emitida && mesDe(x) < cur) : [];
-    const feitas = lista().filter((x) => x.emitida && monthKey(x.emitida) === mk && naLoja(ui.loja, x)).sort((a, b) => b.emitida.localeCompare(a.emitida));
-    const linha = (x) => {
-      const fimJ = x.prazo || prazoDe(mesDe(x), semNota(x));
-      const late = fimJ < t;
-      const meta = metaNota(x);
-      return `<div class="tl tl-link" data-a="open" data-id="${x.id}" data-k="n">
-        <span class="dot" style="background:${late ? 'var(--red)' : 'var(--amber)'};margin:0 4px"></span>
-        <span class="tl-t">${numeros(x)}${esc(x.t || x.forn || rota(x) || 'Sem descrição')}${meta ? `<span class="tl-m">${esc(meta)}</span>` : ''}</span>
-        <span class="tl-d ${late ? 'late' : 'soon'}">${late ? 'Atrasada · ' : 'Até '}${br(fimJ)}</span>
-        <button class="pill" data-a="emitir" data-id="${x.id}" data-k="n">${icon('check', 13)} Emitida</button></div>`;
-    };
-    const linhaFeita = (x) => `<div class="tl tl-link done" data-a="open" data-id="${x.id}" data-k="n">
-        <span class="dot" style="background:var(--green);margin:0 4px"></span>
-        <span class="tl-t">${numeros(x)}${esc(x.t || x.forn || rota(x) || 'Sem descrição')}<span class="tl-m">${esc(metaNota(x))}</span></span>
-        <span class="tl-d">Emitida ${br(x.emitida)}</span></div>`;
-    const mesTodo = pend.filter((x) => !semNota(x));
+    const janelas = `<div class="ocs-sem" role="group" aria-label="Janela da semana">${ws.map((w) => `<button class="${sel === w.n ? 'on' : ''}" data-a="nSem" data-v="${w.n}" aria-pressed="${sel === w.n}"><b>Semana ${w.n}</b><small>${dd(w.ini)} a ${dd(w.fim)}${t >= w.ini && t <= w.fim ? ' · hoje' : ''}</small>${nSem(w.n) ? `<i>${nSem(w.n)}</i>` : ''}</button>`).join('')}<button class="${!sel ? 'on' : ''}" data-a="nSem" data-v="0" aria-pressed="${!sel}"><b>Mês todo</b><small>${doMes.length} ${doMes.length === 1 ? 'nota' : 'notas'}</small></button></div>`;
+    const lojas = ui.loja === 'Todos' ? [...LOJAS, 'Geral'] : [ui.loja, 'Geral'];
+    const ordN = (a, b) => (!!a.emitida - !!b.emitida) || (a.prazo || '9').localeCompare(b.prazo || '9');
+    const porLj = (l) => daSem.filter((x) => (lojaTxt(x.loja) || 'Geral') === l).sort(ordN);
+    const w = sel ? ws[sel - 1] : null;
     corpo = `${nav}
-      <section class="card"><div class="card-h"><span class="t">Para emitir em ${monthName(mk).toLowerCase()}</span><span class="small">${pend.length + antigas.length}</span></div>
-        ${antigas.length ? bloco('Ficaram de meses anteriores', antigas, linha, false) : ''}
-        ${ws.map((w) => bloco(rotSemLongo(w), pend.filter((x) => semNota(x) === w.n), linha, t >= w.ini && t <= w.fim)).join('')}
-        ${mesTodo.length ? bloco('Mês todo (sem semana definida)', mesTodo, linha, false) : ''}
-        <div class="tiny mt8">Cada semana vai de segunda a domingo; a primeira começa no dia 1. Toque numa linha para editar nº da nota, nº da OC, valor, CNPJ e a janela.</div></section>
-      <section class="card"><div class="card-h"><span class="t">Emitidas em ${monthName(mk).toLowerCase()}</span><span class="small">${feitas.length}</span></div>
-        <div class="tlist">${feitas.map(linhaFeita).join('') || '<div class="empty">Nenhuma ainda.</div>'}</div></section>
-      <button class="fab" data-a="new" aria-label="Nova nota ou OC">${icon('plus', 24)}<span class="fab-l">Nova nota / OC</span></button>`;
+      ${janelas}
+      <div class="ocs-tit"><b>${w ? `Semana ${w.n} · ${DIAS[dow(w.ini)]} ${br(w.ini).slice(0, 5)} a ${DIAS[dow(w.fim)]} ${br(w.fim).slice(0, 5)}` : monthName(mk) + ' · mês todo'}</b></div>
+      ${antigas.length ? tabelaNota('Geral', antigas.sort(ordN), t, false, 'Ficaram de meses anteriores') : ''}
+      ${lojas.filter((l) => l !== 'Geral' || porLj('Geral').length).map((l) => tabelaNota(l, porLj(l), t)).join('')}
+      <div class="tiny mt8">Toque numa linha para editar. Toque no status quando a nota for emitida.</div>`;
   } else if (ui.aba === 'ocs') {
     // janela da semana escolhida (abre na semana de hoje) e uma tabelinha por loja
     if (ui.semOcMes !== mk) { ui.semOc = mk === cur ? semDe(t) : 1; ui.semOcMes = mk; }
@@ -565,6 +593,9 @@ export function render() {
       next: () => { ui.mes = addMonths(mk, 1); refresh(); },
       hoje: () => { ui.mes = null; refresh(); },
       new: () => abrir(null, mk),
+      nNew: (d) => abrir(null, mk, d.loja || (ui.loja !== 'Todos' ? ui.loja : 'Geral'), ui.semN),
+      nSem: (d) => { ui.semN = Number(d.v); refresh(); },
+      nEmit: (d) => { const x = lista().find((y) => y.id === d.id); if (!x) return; const nv = x.emitida ? '' : today(); update((s) => { const y = s.emissoes.find((z) => z.id === d.id); if (y) y.emitida = nv; }); toast((nv ? 'Emitida · ' : 'Voltou para pendente · ') + (x.t || x.forn || x.nf || '')); },
       ocNew: (d) => abrirOc(null, mk, d.loja || (ui.loja !== 'Todos' ? ui.loja : 'Geral'), ui.aba === 'ocs' ? ui.semOc : undefined),
       ocSem: (d) => { ui.semOc = Number(d.v); refresh(); },
       ocAut: (d) => { const x = listaOc().find((y) => y.id === d.id); if (!x) return; const nv = stOc(x) === 'autorizada' ? 'aguardando' : 'autorizada'; update((s) => { const y = s.ocs.find((z) => z.id === d.id); if (y) y.status = nv; }); toast(nv === 'autorizada' ? 'Autorizado · ' + (x.forn || x.nf) : 'Não autorizado · ' + (x.forn || x.nf)); },
@@ -651,12 +682,12 @@ function emitir(id, k) {
   comDesfazer('emi:' + id, `[data-a="emitir"][data-id="${id}"]`, 'concluir', () => update((s) => { s.emissoes.find((y) => y.id === id).emitida = today(); }), 'Nota emitida · ' + (x.t || x.forn || ''));
 }
 
-function abrir(id, mkTela) {
+function abrir(id, mkTela, lojaIni, semIni) {
   const ex = id ? lista().find((x) => x.id === id) : null;
   const t = today();
   // janela padrão: a semana de hoje (no mês atual) ou a semana 1 (em outro mês)
   const mk0 = ex ? mesDe(ex) : mkTela || monthKey(t);
-  const d = ex ? { nf: '', oc: '', forn: '', cnpj: '', loja: 'Geral', de: '', para: '', ...ex, itens: (ex.itens || []).map((i) => ({ ...i })), mes: mk0, sem: semNota(ex) } : { t: '', nf: '', oc: '', valor: '', forn: '', cnpj: '', loja: ui.loja !== 'Todos' ? ui.loja : 'Geral', de: '', para: '', itens: [], mes: mk0, sem: mk0 === monthKey(t) ? semDe(t) : 1, obs: '' };
+  const d = ex ? { nf: '', oc: '', forn: '', cnpj: '', loja: 'Geral', de: '', para: '', ...ex, itens: (ex.itens || []).map((i) => ({ ...i })), mes: mk0, sem: semNota(ex) } : { t: '', nf: '', oc: '', valor: '', forn: '', cnpj: '', loja: lojaIni || (ui.loja !== 'Todos' ? ui.loja : 'Geral'), de: '', para: '', itens: [], mes: mk0, sem: semIni !== undefined ? semIni : (mk0 === monthKey(t) ? semDe(t) : 1), obs: '' };
   const novoItem = () => ({ id: uid(), cod: '', item: '', qtd: '', un: '', vu: '' });
   const focar = (sel) => setTimeout(() => document.querySelector(sel)?.focus(), 30);
   openSheet(() => {

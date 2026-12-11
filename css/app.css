@@ -2002,3 +2002,28 @@ a.lnk-card { display: block; color: inherit; text-decoration: none; }
 .oc-tipo button { font-size: 12px; padding: 3px 10px; }
 
 .oc-tipo.seg { margin: 0; }
+/* Notas e OCs: tudo mais discreto e proporcional */
+.ocx-st.pd { background: #FFF4DB; color: #8A5A00; border-color: #F2D693; }
+.ocs-sem { gap: 6px; padding: 6px 2px 6px; margin-bottom: 4px; }
+.ocs-sem button { min-width: 82px; padding: 6px 10px; border-radius: 10px; }
+.ocs-sem button b { font-size: 12.5px; }
+.ocs-sem button small { font-size: 10.5px; }
+.ocs-sem button i { top: -5px; min-width: 17px; height: 17px; padding: 0 5px; font-size: 10px; line-height: 17px; }
+.ocs-tit { margin: 2px 2px 8px; }
+.ocs-tit b { font-size: 13.5px; font-weight: 700; }
+.ocs-tit .pill { font-size: 11.5px; }
+.ocx { margin-bottom: 12px; }
+.ocx-h { margin-bottom: 6px; }
+.ocx-h .small { font-size: 11.5px; }
+.ocx-h .pill { font-size: 11.5px; padding: 3px 9px; }
+.ocx-lj { font-size: 13.5px; font-weight: 700; }
+.ocx-t { font-size: 12px; }
+.ocx-t th { font-size: 10px; padding: 6px 10px; }
+.ocx-t td { padding: 6px 10px; }
+.ocx-t small { font-size: 10.5px; }
+.ocx-cod, .ocx-oc { font-size: 11px; padding: 0 6px; }
+.ocx-st { font-size: 10.5px; padding: 2px 8px; }
+.ocx-vazio td { padding: 10px; font-size: 11.5px; }
+.ocx-t.ocx-m { min-width: 0; font-size: 12px; }
+.ocx-t.ocx-m td, .ocx-t.ocx-m th { padding: 6px 8px; }
+@media (max-width: 600px) { .ocx-lj { font-size: 13px; } .ocs-tit b { font-size: 13px; } }
