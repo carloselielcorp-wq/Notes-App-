@@ -30,6 +30,7 @@ import * as painelRk from './screens/painel.js';
 import * as avisosTela from './screens/avisos.js';
 import * as perfil from './screens/perfil.js';
 import * as prioridades from './screens/prioridades.js';
+import * as emissoes from './screens/emissoes.js';
 
 const ROUTES = {
   inicio: dia.render, // a tela inicial é o Meu dia
@@ -37,6 +38,7 @@ const ROUTES = {
   avisos: avisosTela.render,
   perfil: perfil.render,
   prioridades: prioridades.render,
+  emissoes: emissoes.render,
   todo: todo.render,
   notas: notas.render,
   dia: dia.render,
@@ -81,15 +83,15 @@ function render() {
 }
 
 // Cor do ícone de cada tela na lista
-const COR = { inicio: '#E8A317', painel: '#6440E8', agenda: '#2F6BFF', todo: '#F97316', compras: '#2F8A4E', extras: '#0EA5A4', notas: '#0284C7', semanas: '#0EA5A4', pessoas: '#EC4899', manutencao: '#F59E0B', documentos: '#6366F1', checklist: '#0D9488', folgas: '#E11D48', atas: '#7C3AED', cronograma: '#0891B2', avisos: '#EF4444', perfil: '#64748B', prioridades: '#D946EF' };
+const COR = { inicio: '#E8A317', painel: '#6440E8', agenda: '#2F6BFF', todo: '#F97316', compras: '#2F8A4E', extras: '#0EA5A4', notas: '#0284C7', semanas: '#0EA5A4', pessoas: '#EC4899', manutencao: '#F59E0B', documentos: '#6366F1', checklist: '#0D9488', folgas: '#E11D48', atas: '#7C3AED', cronograma: '#0891B2', avisos: '#EF4444', perfil: '#64748B', prioridades: '#D946EF', emissoes: '#0F9D8F' };
 const PESSOAS = ['pessoas', 'passaporte', 'ape', 'feedbacks'];
 // Nome da tela no topo (celular)
-const TITULO = { inicio: 'Início', dia: 'Início', painel: 'Painel', agenda: 'Agenda', extras: 'Extras', todo: 'To Do', compras: 'Compras', notas: 'Notas', atas: 'Atas', pessoas: 'Pessoas', folgas: 'Folgas', semanas: 'Semanas', manutencao: 'Manutenção', checklist: 'Checklist', documentos: 'Documentos', tarefas: 'Configurações', cronograma: 'Cronograma', avisos: 'Avisos', perfil: 'Perfil', prioridades: 'Prioridades' };
+const TITULO = { inicio: 'Início', dia: 'Início', painel: 'Painel', agenda: 'Agenda', extras: 'Extras', todo: 'To Do', compras: 'Compras', notas: 'Notas', atas: 'Atas', pessoas: 'Pessoas', folgas: 'Folgas', semanas: 'Semanas', manutencao: 'Manutenção', checklist: 'Checklist', documentos: 'Documentos', tarefas: 'Configurações', cronograma: 'Cronograma', avisos: 'Avisos', perfil: 'Perfil', prioridades: 'Prioridades', emissoes: 'Emissões de notas' };
 // Navegação em lista (barra lateral no computador, menu ☰ no celular)
 // Itens do menu: [ícone, nome, contador]. "#Nome" é um título de seção.
 // A ordem é sua: clique e arraste os itens (fica salva em settings.ordemMenu).
 // (Extras e Indicadores saíram do menu a pedido; as telas e os dados continuam no app.)
-const MENU_PADRAO = ['inicio', 'prioridades', 'cronograma', 'painel', 'avisos', 'agenda', 'todo', 'compras', 'notas', 'atas', 'pessoas', 'folgas', 'semanas', '#Operação', 'manutencao', 'checklist', 'documentos'];
+const MENU_PADRAO = ['inicio', 'prioridades', 'cronograma', 'painel', 'avisos', 'agenda', 'todo', 'compras', 'emissoes', 'notas', 'atas', 'pessoas', 'folgas', 'semanas', '#Operação', 'manutencao', 'checklist', 'documentos'];
 function ordemMenu() {
   const salva = ((get().settings || {}).ordemMenu || []).filter((k) => MENU_PADRAO.includes(k));
   // itens novos entram logo depois do item que vem antes deles na ordem padrão
@@ -121,6 +123,7 @@ function navHTML(r, gaveta) {
     folgas: ['sun', 'Folgas', () => n(folgas.pedidosPendentes())],
     cronograma: ['list', 'Cronograma'],
     avisos: ['bell', 'Avisos', () => n(avisosTela.avisosHoje(), true)],
+    emissoes: ['receipt', 'Emissões de notas', () => n(emissoes.emissoesPendentes(), true)],
     prioridades: ['flag', 'Prioridades']
   };
   const linhas = ordemMenu().map((k) => {

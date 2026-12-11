@@ -12,7 +12,7 @@ import { plain } from './md.js';
 const PAGES = [
   ['inicio', 'Início · Meu dia', 'home'], ['painel', 'Painel', 'grid'], ['agenda', 'Agenda', 'cal'], ['todo', 'To Do', 'todo'], ['compras', 'Compras', 'cart'], ['extras', 'Extras', 'clock'], ['notas', 'Notas', 'note'],
   ['pessoas', 'Pessoas', 'users'], ['passaporte', 'Passaporte (Pessoas)', 'card'], ['ape', 'APE (Pessoas)', 'clip'], ['feedbacks', 'Feedbacks (Pessoas)', 'chat'],
-  ['manutencao', 'Manutenção', 'wrench'], ['documentos', 'Documentos', 'doc'], ['semanas', 'Progresso semanal', 'week'],
+  ['manutencao', 'Manutenção', 'wrench'], ['documentos', 'Documentos', 'doc'], ['emissoes', 'Emissões de notas fiscais', 'receipt'], ['semanas', 'Progresso semanal', 'week'],
   ['atas', 'Atas, reuniões, pautas e perguntas', 'clip'], ['tarefas', 'Configurações', 'gear']
 ];
 const PTYPE = { pass: ['Passaporte', 'passaporte'], ape35: ['APE 35 dias', 'ape'], ape85: ['APE 85 dias', 'ape'] };
