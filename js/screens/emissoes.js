@@ -8,7 +8,8 @@ import { header, icon, lojaTabs, chips, comDesfazer, refresh, openSheet, closeSh
 import { today, br, esc, uid, monthKey, monthLen, addMonths, monthName, addDays, dow } from '../util.js';
 import { verAnexo } from '../anexos.js';
 
-const ui = { loja: 'Todos', aba: 'notas', mes: null };
+const ui = { loja: 'Todos', aba: 'notas', mes: null, agr: 'semana' };
+const grupos = {}; // grupo → ids das OCs (para Copiar / Autorizar / Dar entrada em todas)
 const brl = (v) => 'R$ ' + Number(v || 0).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 const lista = () => get().emissoes || [];
 const naLoja = (l, x) => l === 'Todos' || x.loja === l || !x.loja || x.loja === 'Geral';
@@ -67,6 +68,13 @@ const listaOc = () => get().ocs || [];
 const nOc = (l = 'Todos') => listaOc().filter((x) => !x.entrada && naLoja(l, x)).length;
 const tagOc = (x) => `<span class="em-tp oc">${x.tipo === 'Req' ? 'REQ' : 'OC'}${x.num ? ' ' + esc(x.num) : ''}</span>${x.nf ? `<span class="em-tp">NF ${esc(x.nf)}</span>` : ''}`;
 const nomeOc = (x) => x.forn || (x.tipo === 'Req' ? 'Requisição ' : 'OC ') + (x.num || '');
+// status da OC: aguardando autorização (amarelo), autorizada (verde) ou recusada (vermelho)
+const STATUS_OC = { aguardando: { l: 'Aguardando autorização', c: 'ag', ic: '⏳' }, autorizada: { l: 'Autorizada', c: 'ok', ic: '✓' }, recusada: { l: 'Recusada', c: 'no', ic: '✕' } };
+const stOc = (x) => (STATUS_OC[x.status] ? x.status : 'aguardando');
+function mudarStatus(ids, st) {
+  update((s) => { (s.ocs || []).forEach((x) => { if (ids.includes(x.id)) x.status = st; }); });
+  toast((ids.length > 1 ? ids.length + ' OCs: ' : '') + STATUS_OC[st].l);
+}
 const textoOc = (x) => `${x.tipo === 'Req' ? 'Requisição' : 'OC'} ${x.num || '—'} · ${x.forn || 'sem fornecedor'} · NF ${x.nf || '—'} · ${Number(x.valor) ? brl(x.valor) : 'sem valor'}`;
 
 function copiarTexto(txt, msg) {
@@ -84,12 +92,13 @@ function abrirOc(id, mkTela) {
   const ex = id ? listaOc().find((x) => x.id === id) : null;
   const t = today();
   const mk0 = ex ? mesDe(ex) : mkTela || monthKey(t);
-  const d = ex ? { forn: '', tipo: 'OC', num: '', nf: '', loja: 'Geral', obs: '', ...ex, mes: mk0, sem: semNota(ex) } : { forn: '', tipo: 'OC', num: '', nf: '', valor: '', loja: ui.loja !== 'Todos' ? ui.loja : 'Geral', obs: '', mes: mk0, sem: mk0 === monthKey(t) ? semDe(t) : 1 };
+  const d = ex ? { forn: '', tipo: 'OC', num: '', nf: '', loja: 'Geral', obs: '', ...ex, status: stOc(ex), mes: mk0, sem: semNota(ex) } : { forn: '', tipo: 'OC', status: 'aguardando', num: '', nf: '', valor: '', loja: ui.loja !== 'Todos' ? ui.loja : 'Geral', obs: '', mes: mk0, sem: mk0 === monthKey(t) ? semDe(t) : 1 };
   const forns = [...new Set([...listaOc(), ...lista()].map((x) => (x.forn || '').trim()).filter(Boolean))].sort();
   openSheet(() => ({
     html: `<div class="sheet-t">${ex ? (d.tipo === 'Req' ? 'Requisição' : 'OC') : 'Nova OC / requisição'}</div>
       <div class="field"><label for="oc-f">Fornecedor</label><input id="oc-f" data-in="forn" list="oc-forns" value="${esc(d.forn)}" placeholder="Nome do fornecedor" maxlength="80"><datalist id="oc-forns">${forns.map((f) => `<option value="${esc(f)}">`).join('')}</datalist></div>
       <div class="field"><span class="lbl">É uma</span>${chips([{ v: 'OC', label: 'OC (ordem de compra)', on: d.tipo !== 'Req' }, { v: 'Req', label: 'Requisição', on: d.tipo === 'Req' }], 'tipo')}</div>
+      <div class="field"><span class="lbl">Status</span>${chips(Object.entries(STATUS_OC).map(([v, s]) => ({ v, label: s.ic + ' ' + s.l, on: d.status === v, color: v === 'autorizada' ? '#1E8E4E' : v === 'recusada' ? '#E0244F' : '#F2B630' })), 'st')}</div>
       <div class="grid2"><div class="field"><label for="oc-n">Nº da ${d.tipo === 'Req' ? 'requisição' : 'OC'}</label><input id="oc-n" data-in="num" value="${esc(d.num)}" placeholder="Ex.: 4500123" maxlength="30"></div>
         <div class="field"><label for="oc-nf">Nº da nota</label><input id="oc-nf" data-in="nf" value="${esc(d.nf)}" placeholder="Ex.: 12345" maxlength="30"></div></div>
       <div class="field"><label for="oc-v">Valor da nota</label><input id="oc-v" data-in="valor" inputmode="decimal" value="${esc(String(d.valor || '').replace('.', ','))}" placeholder="Ex.: 1.250,00"></div>
@@ -101,6 +110,7 @@ function abrirOc(id, mkTela) {
     on: {
       forn: (v) => { d.forn = v; }, num: (v) => { d.num = v; }, nf: (v) => { d.nf = v; }, valor: (v) => { d.valor = v; }, obs: (v) => { d.obs = v; },
       tipo: (x) => { d.tipo = x.v; renderSheet(); },
+      st: (x) => { d.status = x.v; renderSheet(); },
       lj: (x) => { d.loja = x.v; renderSheet(); },
       ...janelaOn(d),
       del: () => { closeSheet(); comDesfazer('oc-del:' + id, `[data-id="${id}"]`, 'excluir', () => update((s) => { s.ocs = s.ocs.filter((y) => y.id !== id); }), 'Excluída · ' + nomeOc(ex)); },
@@ -113,7 +123,7 @@ function abrirOc(id, mkTela) {
     if (![d.forn, d.num, d.nf].some((v) => String(v || '').trim())) { toast('Preencha o fornecedor, o nº da OC/requisição ou o nº da nota'); return false; }
     update((s) => {
       s.ocs = s.ocs || [];
-      const campos = { forn: d.forn.trim(), tipo: d.tipo === 'Req' ? 'Req' : 'OC', num: d.num.trim(), nf: d.nf.trim(), valor: num(d.valor) || '', loja: d.loja, mes: d.mes, sem: d.sem, prazo: prazoDe(d.mes, d.sem), obs: (d.obs || '').trim() };
+      const campos = { forn: d.forn.trim(), tipo: d.tipo === 'Req' ? 'Req' : 'OC', status: d.status, num: d.num.trim(), nf: d.nf.trim(), valor: num(d.valor) || '', loja: d.loja, mes: d.mes, sem: d.sem, prazo: prazoDe(d.mes, d.sem), obs: (d.obs || '').trim() };
       if (ex) Object.assign(s.ocs.find((y) => y.id === id), campos);
       else s.ocs.push({ id: uid(), ...campos, entrada: '', criado: today() });
     });
@@ -121,11 +131,31 @@ function abrirOc(id, mkTela) {
   }
 }
 
-// as OCs de um lote (uma semana, o mês todo = '0' ou 'antigas' = meses anteriores sem entrada)
-function loteOc(mk, s, cur) {
-  const xs = listaOc().filter((x) => naLoja(ui.loja, x));
-  if (s === 'antigas') return xs.filter((x) => !x.entrada && mesDe(x) < cur);
-  return xs.filter((x) => mesDe(x) === mk && semNota(x) === Number(s));
+
+// Tabela das OCs (para tirar print e mandar aos encarregados): um quadro por grupo, com total
+function tabelaOc(G, mk) {
+  const com = G.filter((g) => g.itens.length);
+  if (!com.length) return '<div class="empty">Nenhuma OC ou requisição neste mês.</div>';
+  const geral = com.reduce((a, g) => a + g.itens.reduce((b, x) => b + (Number(x.valor) || 0), 0), 0);
+  const n = com.reduce((a, g) => a + g.itens.length, 0);
+  return `<div class="oc-print">
+    <div class="oc-print-h"><b>OCs e requisições · ${monthName(mk)} ${mk.slice(0, 4)}</b><span>${ui.loja === 'Todos' ? 'Todas as lojas' : esc(ui.loja)} · ${n} ${n === 1 ? 'nota' : 'notas'} · <b>${brl(geral)}</b></span></div>
+    ${com.map((g) => {
+      const tot = g.itens.reduce((a, x) => a + (Number(x.valor) || 0), 0);
+      return `<div class="oc-tb-g">${esc(g.titulo.replace(/^[⏳✓✕] /, ''))}</div>
+      <div class="oc-tb-w"><table class="oc-tb">
+        <thead><tr><th>Fornecedor</th><th>OC / Req.</th><th>Nº nota</th><th>Loja</th><th class="num">Valor</th><th>Status</th></tr></thead>
+        <tbody>${g.itens.map((x) => { const st = STATUS_OC[stOc(x)]; return `<tr>
+          <td><b>${esc(x.forn || '—')}</b></td>
+          <td>${x.tipo === 'Req' ? 'Req.' : 'OC'} ${esc(x.num || '—')}</td>
+          <td>${esc(x.nf || '—')}</td>
+          <td>${esc(lojaTxt(x.loja) || 'Geral')}</td>
+          <td class="num">${Number(x.valor) ? brl(x.valor) : '—'}</td>
+          <td>${x.entrada ? `<span class="oc-st ok">✓ Entrada ${br(x.entrada)}</span>` : `<span class="oc-st ${st.c}">${st.ic} ${st.l}</span>`}</td></tr>`; }).join('')}</tbody>
+        <tfoot><tr><td colspan="4">${g.itens.length} ${g.itens.length === 1 ? 'nota' : 'notas'}</td><td class="num">${brl(tot)}</td><td></td></tr></tfoot>
+      </table></div>`;
+    }).join('')}
+    <div class="oc-print-p">Gerado em ${br(today())}</div></div>`;
 }
 
 export function emissoesPendentes(l = 'Todos') { return nPend(l) + evPend(l).length + nOc(l); }
@@ -178,29 +208,50 @@ export function render() {
     const linhaOc = (x) => {
       const fimJ = x.prazo || prazoDe(mesDe(x), semNota(x));
       const late = !x.entrada && fimJ < t;
-      const meta = [Number(x.valor) ? brl(x.valor) : 'sem valor', lojaTxt(x.loja), x.obs].filter(Boolean).join(' · ');
+      const st = STATUS_OC[stOc(x)];
+      const meta = [Number(x.valor) ? brl(x.valor) : 'sem valor', ui.agr === 'semana' ? '' : 'semana ' + (semNota(x) || '—') + '/' + mesDe(x).slice(5, 7), x.obs].filter(Boolean).join(' · ');
       return `<div class="tl tl-link ${x.entrada ? 'done' : ''}" data-a="ocOpen" data-id="${x.id}" data-k="oc">
         <span class="dot" style="background:${x.entrada ? 'var(--green)' : late ? 'var(--red)' : 'var(--amber)'};margin:0 4px"></span>
-        <span class="tl-t">${tagOc(x)}${esc(nomeOc(x))}<span class="tl-m">${esc(meta)}</span></span>
+        <span class="tl-t">${tagOc(x)}${esc(nomeOc(x))}<span class="tl-m"><span class="oc-st ${st.c}">${st.ic} ${st.l}</span><span class="oc-lj">${icon('store', 11)} ${esc(lojaTxt(x.loja) || 'Geral')}</span>${esc(meta)}</span></span>
         <span class="tl-d ${late ? 'late' : ''}">${x.entrada ? '✓ Entrada ' + br(x.entrada) : (late ? 'Atrasada · ' : 'Até ') + br(fimJ)}</span>
-        ${x.entrada ? '' : `<button class="pill" data-a="ocEntrada" data-id="${x.id}">${icon('check', 13)} Dar entrada</button>`}</div>`;
+        ${x.entrada ? '' : stOc(x) === 'aguardando' ? `<button class="pill" data-a="ocAutorizar" data-id="${x.id}">${icon('check', 13)} Autorizar</button>` : `<button class="pill" data-a="ocEntrada" data-id="${x.id}">${icon('check', 13)} Dar entrada</button>`}</div>`;
     };
-    // resumo e ações do lote da semana: total, copiar a lista e dar entrada em todas
-    const lote = (xs, s) => {
+    // resumo e ações do grupo: total, copiar a lista, autorizar todas e dar entrada em todas
+    const lote = (xs, g) => {
       if (!xs.length) return '';
-      const tot = xs.reduce((a, x) => a + (Number(x.valor) || 0), 0), pend = xs.filter((x) => !x.entrada).length;
-      return `<div class="em-lote"><span>${xs.length} ${xs.length === 1 ? 'nota' : 'notas'} · <b>${brl(tot)}</b>${pend ? ` · ${pend} sem entrada` : ' · todas com entrada ✓'}</span>
-        <button class="pill" data-a="ocCopiar" data-s="${s}">${icon('text', 13)} Copiar lote</button>${pend > 1 ? `<button class="pill" data-a="ocEntradaLote" data-s="${s}">${icon('check', 13)} Dar entrada em todas</button>` : ''}</div>`;
+      const tot = xs.reduce((a, x) => a + (Number(x.valor) || 0), 0), pend = xs.filter((x) => !x.entrada).length, aguard = xs.filter((x) => !x.entrada && stOc(x) === 'aguardando').length;
+      return `<div class="em-lote"><span>${xs.length} ${xs.length === 1 ? 'nota' : 'notas'} · <b>${brl(tot)}</b>${aguard ? ` · ${aguard} a autorizar` : ''}${pend ? ` · ${pend} sem entrada` : ' · todas com entrada ✓'}</span>
+        <button class="pill" data-a="ocCopiar" data-g="${esc(g)}">${icon('text', 13)} Copiar</button>${aguard > 1 ? `<button class="pill" data-a="ocAutLote" data-g="${esc(g)}">${icon('check', 13)} Autorizar todas</button>` : ''}${pend > 1 ? `<button class="pill" data-a="ocEntradaLote" data-g="${esc(g)}">${icon('check', 13)} Dar entrada em todas</button>` : ''}</div>`;
     };
-    const daSem = (n) => doMes.filter((x) => semNota(x) === n).sort(ordOc);
+    // grupos conforme "Agrupar por"
+    const todos = [...antigas, ...doMes];
+    const G = [];
+    Object.keys(grupos).forEach((k) => delete grupos[k]);
+    const add = (g, titulo, itens, atual = false, vazio = 'Nada nesta janela', mostrarVazio = false) => { if (itens.length || mostrarVazio) G.push({ g, titulo, itens: itens.sort(ordOc), atual, vazio }); };
+    if (ui.agr === 'semana') {
+      add('antigas', 'Ficaram de meses anteriores, sem entrada', antigas);
+      ws.forEach((w) => add('s' + w.n, rotSemLongo(w), doMes.filter((x) => semNota(x) === w.n), t >= w.ini && t <= w.fim, 'Nada nesta janela', true));
+      add('s0', 'Mês todo (sem semana definida)', doMes.filter((x) => !semNota(x)));
+    } else if (ui.agr === 'loja') {
+      ['Geral', ...LOJAS].forEach((l) => add('l:' + l, l === 'Geral' ? 'Geral / sem loja' : l, todos.filter((x) => (lojaTxt(x.loja) || 'Geral') === l)));
+    } else if (ui.agr === 'forn') {
+      [...new Set(todos.map((x) => (x.forn || '').trim()))].sort((a, b) => (a || '~').localeCompare(b || '~')).forEach((f) => add('f:' + f, f || 'Sem fornecedor', todos.filter((x) => (x.forn || '').trim() === f)));
+    } else {
+      add('st:aguardando', '⏳ Aguardando autorização', todos.filter((x) => !x.entrada && stOc(x) === 'aguardando'));
+      add('st:autorizada', '✓ Autorizadas, falta dar entrada', todos.filter((x) => !x.entrada && stOc(x) === 'autorizada'));
+      add('st:recusada', '✕ Recusadas', todos.filter((x) => !x.entrada && stOc(x) === 'recusada'));
+      add('st:entrada', 'Com entrada dada', todos.filter((x) => x.entrada));
+    }
+    G.forEach((x) => { grupos[x.g] = x.itens.map((y) => y.id); });
     const totMes = doMes.reduce((a, x) => a + (Number(x.valor) || 0), 0);
+    const agrupar = `<div class="oc-agr"><span class="small">Agrupar por</span><div class="seg" role="group" aria-label="Agrupar por">${[['semana', 'Semana'], ['loja', 'Loja'], ['forn', 'Fornecedor'], ['status', 'Status']].map(([v, l]) => `<button class="${ui.agr === v ? 'on' : ''}" data-a="ocAgr" data-v="${v}" aria-pressed="${ui.agr === v}">${l}</button>`).join('')}</div>
+      <div class="seg" role="group" aria-label="Ver como">${[[false, 'Lista'], [true, 'Tabela (para print)']].map(([v, l]) => `<button class="${!!ui.tabela === v ? 'on' : ''}" data-a="ocTab" data-v="${v ? 1 : ''}" aria-pressed="${!!ui.tabela === v}">${l}</button>`).join('')}</div></div>`;
     corpo = `${nav}
       <section class="card"><div class="card-h"><span class="t">OCs e requisições de ${monthName(mk).toLowerCase()}</span><span class="small">${doMes.length}${totMes ? ' · ' + brl(totMes) : ''}</span></div>
-        ${antigas.length ? bloco('Ficaram de meses anteriores, sem entrada', antigas.sort(ordOc), linhaOc, false, '', lote(antigas, 'antigas')) : ''}
-        ${ws.map((w) => bloco(rotSemLongo(w), daSem(w.n), linhaOc, t >= w.ini && t <= w.fim, 'Nada nesta janela', lote(daSem(w.n), w.n))).join('')}
-        ${daSem(0).length ? bloco('Mês todo (sem semana definida)', daSem(0), linhaOc, false, '', lote(daSem(0), 0)) : ''}
-        <div class="tiny mt8">Junte as OCs e requisições de cada semana para dar entrada nas notas de uma vez. "Copiar lote" copia a lista da semana (fornecedor, nº da OC/requisição, nº da nota e valor).</div></section>
-      <button class="fab" data-a="ocNew" aria-label="Nova OC ou requisição">${icon('plus', 24)}<span class="fab-l">Nova OC / requisição</span></button>`;
+        ${agrupar}
+        ${ui.tabela ? tabelaOc(G, mk) : G.map((x) => bloco(x.titulo, x.itens, linhaOc, x.atual, x.vazio, lote(x.itens, x.g))).join('') || '<div class="empty">Nenhuma OC ou requisição neste mês.</div>'}
+        <div class="tiny mt8">Agrupe as OCs e requisições para autorizar ou dar entrada nas notas de uma vez. "Copiar" copia a lista do grupo (fornecedor, nº da OC/requisição, nº da nota, valor e status).</div></section>
+      ${ui.tabela ? '' : `<button class="fab" data-a="ocNew" aria-label="Nova OC ou requisição">${icon('plus', 24)}<span class="fab-l">Nova OC / requisição</span></button>`}`;
   } else {
     const doMes = eventos(ui.loja).filter((e) => monthKey(e.data) === mk);
     const antigos = mk === cur ? eventos(ui.loja).filter((e) => !e.notaEmitida && monthKey(e.data) < cur) : [];
@@ -238,15 +289,22 @@ export function render() {
       ocNew: () => abrirOc(null, mk),
       ocOpen: (d) => abrirOc(d.id),
       ocEntrada: (d) => darEntrada(d.id),
+      ocAutorizar: (d) => mudarStatus([d.id], 'autorizada'),
+      ocAgr: (d) => { ui.agr = d.v; refresh(); },
+      ocTab: (d) => { ui.tabela = !!d.v; refresh(); },
       ocCopiar: (d) => {
-        const xs = loteOc(mk, d.s, cur);
-        const tit = d.s === 'antigas' ? 'Meses anteriores' : d.s === '0' ? monthName(mk) + ' (mês todo)' : rotSem(ws[Number(d.s) - 1]) + '/' + mk.slice(5, 7);
-        copiarTexto(['Entrada de notas · ' + tit, ...xs.map((x, i) => `${i + 1}. ${textoOc(x)}${x.entrada ? ' (entrada dada)' : ''}`), 'Total: ' + brl(xs.reduce((a, x) => a + (Number(x.valor) || 0), 0))].join('\n'), 'Lote copiado · ' + xs.length + (xs.length === 1 ? ' nota' : ' notas'));
+        const xs = (grupos[d.g] || []).map((id) => listaOc().find((y) => y.id === id)).filter(Boolean);
+        const tit = d.g === 'antigas' ? 'meses anteriores' : d.g === 's0' ? monthName(mk) + ' (mês todo)' : /^s\d/.test(d.g) ? rotSem(ws[Number(d.g.slice(1)) - 1]) + '/' + mk.slice(5, 7) : d.g.split(':').slice(1).join(':') || 'sem fornecedor';
+        copiarTexto(['Entrada de notas · ' + tit, ...xs.map((x, i) => `${i + 1}. ${textoOc(x)} · ${lojaTxt(x.loja) || 'Geral'} · ${x.entrada ? 'entrada dada' : STATUS_OC[stOc(x)].l}`), 'Total: ' + brl(xs.reduce((a, x) => a + (Number(x.valor) || 0), 0))].join('\n'), 'Copiado · ' + xs.length + (xs.length === 1 ? ' nota' : ' notas'));
+      },
+      ocAutLote: (d) => {
+        const ids = (grupos[d.g] || []).filter((id) => { const x = listaOc().find((y) => y.id === id); return x && !x.entrada && stOc(x) === 'aguardando'; });
+        if (ids.length) mudarStatus(ids, 'autorizada');
       },
       ocEntradaLote: (d) => {
-        const ids = loteOc(mk, d.s, cur).filter((x) => !x.entrada).map((x) => x.id);
+        const ids = (grupos[d.g] || []).filter((id) => { const x = listaOc().find((y) => y.id === id); return x && !x.entrada; });
         if (!ids.length) return;
-        comDesfazer('oc-lote:' + mk + ':' + d.s, `[data-a="ocEntradaLote"][data-s="${d.s}"]`, 'concluir', () => update((s) => { s.ocs.forEach((x) => { if (ids.includes(x.id)) x.entrada = today(); }); }), 'Entrada dada em ' + ids.length + ' notas');
+        comDesfazer('oc-lote:' + mk + ':' + d.g, `[data-a="ocEntradaLote"][data-g="${CSS.escape(d.g)}"]`, 'concluir', () => update((s) => { s.ocs.forEach((x) => { if (ids.includes(x.id)) x.entrada = today(); }); }), 'Entrada dada em ' + ids.length + ' notas');
       },
       open: (d) => abrir(d.id),
       abrirEv: () => { location.hash = '#/agenda'; },
@@ -259,6 +317,7 @@ export function render() {
           const x = listaOc().find((y) => y.id === id); if (!x) return null;
           return [{ label: 'Abrir / editar', icone: 'pencil', fn: () => abrirOc(id) },
             { label: 'Copiar dados', icone: 'text', fn: () => copiarTexto(textoOc(x), 'Copiado') },
+            ...Object.entries(STATUS_OC).filter(([k]) => k !== stOc(x)).map(([k, s]) => ({ label: 'Marcar como ' + s.l.toLowerCase(), icone: k === 'autorizada' ? 'check' : k === 'recusada' ? 'x' : 'clock', fn: () => mudarStatus([id], k) })),
             x.entrada ? { label: 'Voltar para sem entrada', icone: 'back', fn: () => update((s) => { s.ocs.find((y) => y.id === id).entrada = ''; }) } : { label: 'Dar entrada', icone: 'check', fn: () => darEntrada(id) },
             '-', { label: 'Excluir', icone: 'trash', perigo: true, fn: () => comDesfazer('oc-del:' + id, `[data-id="${id}"]`, 'excluir', () => update((s) => { s.ocs = s.ocs.filter((y) => y.id !== id); }), 'Excluída · ' + nomeOc(x)) }];
         }
