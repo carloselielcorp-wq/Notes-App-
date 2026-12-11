@@ -165,38 +165,46 @@ function abrirOc(id, mkTela) {
   const ex = id ? listaOc().find((x) => x.id === id) : null;
   const t = today();
   const mk0 = ex ? mesDe(ex) : mkTela || monthKey(t);
-  const novoIt = () => ({ id: uid(), cod: '', item: '', qtd: '', un: '' });
-  const d = ex ? { forn: '', tipo: 'OC', num: '', nf: '', loja: 'Geral', obs: '', ...ex, itens: (ex.itens || []).map((i) => ({ ...i })), status: stOc(ex), mes: mk0, sem: semNota(ex) } : { forn: '', tipo: 'OC', status: 'aguardando', num: '', nf: '', valor: '', loja: ui.loja !== 'Todos' ? ui.loja : 'Geral', obs: '', itens: [novoIt()], mes: mk0, sem: mk0 === monthKey(t) ? semDe(t) : 1 };
-  const forns = [...new Set([...listaOc(), ...lista()].map((x) => (x.forn || '').trim()).filter(Boolean))].sort();
-  const itRow = (it, i) => `<div class="em-it">
-      <div class="em-it-l1"><span class="em-it-n">${i + 1}</span><input class="em-cod" data-in="itCod" data-i="${i}" list="cat-cod" value="${esc(it.cod)}" placeholder="Cód. item" maxlength="30" autocomplete="off" aria-label="Código do item ${i + 1}"><input class="grow" data-in="itNome" data-i="${i}" list="cat-nome" value="${esc(it.item)}" placeholder="Nome do item" maxlength="100" autocomplete="off" aria-label="Nome do item ${i + 1}"></div>
-      <div class="em-it-l2"><input data-in="itQtd" data-i="${i}" inputmode="decimal" value="${esc(it.qtd)}" placeholder="Qtd" aria-label="Quantidade"><input data-in="itUn" data-i="${i}" data-enter="itAdd" value="${esc(it.un)}" placeholder="Un (cx, kg…)" maxlength="10" aria-label="Unidade">
-        <button type="button" class="ibtn" data-a="itDel" data-i="${i}" aria-label="Tirar o item ${i + 1}">${icon('trash', 15)}</button></div></div>`;
-  openSheet(() => ({
-    html: `<div class="sheet-t">${ex ? (d.tipo === 'Req' ? 'Requisição' : 'OC') : 'Nova OC / requisição'}</div>
-      <div class="field"><label for="oc-f">Fornecedor</label><input id="oc-f" data-in="forn" list="oc-forns" value="${esc(d.forn)}" placeholder="Nome do fornecedor" maxlength="80"><datalist id="oc-forns">${forns.map((f) => `<option value="${esc(f)}">`).join('')}</datalist></div>
-      <div class="field"><span class="lbl">É uma</span>${chips([{ v: 'OC', label: 'OC (ordem de compra)', on: d.tipo !== 'Req' }, { v: 'Req', label: 'Requisição', on: d.tipo === 'Req' }], 'tipo')}</div>
-      <div class="field"><span class="lbl">Status</span>${chips(Object.entries(STATUS_OC).map(([v, s]) => ({ v, label: s.ic + ' ' + s.l, on: d.status === v, color: v === 'autorizada' ? '#1E8E4E' : v === 'recusada' ? '#E0244F' : '#F2B630' })), 'st')}</div>
-      <div class="grid2"><div class="field"><label for="oc-n">Nº da ${d.tipo === 'Req' ? 'requisição' : 'OC'}</label><input id="oc-n" data-in="num" value="${esc(d.num)}" placeholder="Ex.: 4500123" maxlength="30"></div>
-        <div class="field"><label for="oc-nf">Nº da nota</label><input id="oc-nf" data-in="nf" value="${esc(d.nf)}" placeholder="Ex.: 12345" maxlength="30"></div></div>
-      <div class="field"><label for="oc-v">Valor da nota</label><input id="oc-v" data-in="valor" inputmode="decimal" value="${esc(String(d.valor || '').replace('.', ','))}" placeholder="Ex.: 1.250,00"></div>
-      <div class="field"><div class="between"><span class="lbl">Itens · código e nome${d.itens.length > 1 ? ' · ' + d.itens.length : ''}</span><button type="button" class="pill" data-a="codigos" aria-expanded="${!!d.verCod}">${icon('search', 13)} ${d.verCod ? 'Fechar códigos' : 'Códigos salvos'}</button></div>
-        ${d.verCod ? listaCat('usarCod', 'Toque num item para colocar nesta ' + (d.tipo === 'Req' ? 'requisição' : 'OC') + '.') : ''}
+  const novoIt = () => ({ id: uid(), cod: '', item: '' });
+  const d = ex ? { forn: '', cnpj: '', tipo: 'OC', num: '', nf: '', loja: 'Geral', obs: '', ...ex, itens: (ex.itens || []).map((i) => ({ ...i })), status: stOc(ex), mes: mk0, sem: semNota(ex), passo: 2 }
+    : { forn: '', cnpj: '', tipo: 'OC', status: 'aguardando', num: '', nf: '', valor: '', loja: '', obs: '', itens: [novoIt()], mes: mk0, sem: mk0 === monthKey(t) ? semDe(t) : 1, passo: 1 };
+  if (!d.itens.length) d.itens.push(novoIt());
+  const hist = [...listaOc(), ...lista()];
+  const forns = [...new Set(hist.map((x) => (x.forn || '').trim()).filter(Boolean))].sort();
+  const cnpjDe = (f) => { const k = normT(f); const x = k && [...hist].reverse().find((y) => normT(y.forn) === k && y.cnpj); return x ? x.cnpj : ''; };
+  const itRow = (it, i) => `<div class="em-it-l1 oc-it"><input class="em-cod" data-in="itCod" data-i="${i}" list="cat-cod" value="${esc(it.cod)}" placeholder="Cód." maxlength="30" autocomplete="off" aria-label="Código do produto ${i + 1}"><input class="grow" data-in="itNome" data-i="${i}" list="cat-nome" value="${esc(it.item)}" placeholder="Produto (opcional)" maxlength="100" autocomplete="off" aria-label="Produto ${i + 1}">${d.itens.length > 1 ? `<button type="button" class="ibtn" data-a="itDel" data-i="${i}" aria-label="Tirar o código ${i + 1}">${icon('trash', 15)}</button>` : ''}</div>`;
+  const lojaNome = (v) => (v === 'Geral' ? 'Geral / sem loja' : v);
+  openSheet(() => (d.passo === 1 ? {
+    html: `<div class="sheet-t">Nova linha · qual loja?</div>
+      <div class="tiny">Escolha a loja desta OC / nota.</div>
+      <div class="oc-lojas">${[...LOJAS, 'Geral'].map((v) => `<button type="button" class="oc-loja-b ${ui.loja === v ? 'on' : ''}" data-a="escLoja" data-v="${esc(v)}">${icon('store', 20)}<b>${esc(lojaNome(v))}</b></button>`).join('')}</div>`,
+    on: { escLoja: (x) => { d.loja = x.v; d.passo = 2; renderSheet(); setTimeout(() => document.getElementById('oc-f')?.focus(), 40); } }
+  } : {
+    html: `<div class="sheet-t">${ex ? 'Editar linha' : 'Nova linha'}</div>
+      <div class="field"><span class="lbl">Loja</span>${chips([...LOJAS, 'Geral'].map((v) => ({ v, label: lojaNome(v), on: d.loja === v })), 'lj')}</div>
+      <div class="field"><label for="oc-f">Fornecedor</label><input id="oc-f" data-in="forn" list="oc-forns" value="${esc(d.forn)}" placeholder="Nome do fornecedor" maxlength="80" autocomplete="off"><datalist id="oc-forns">${forns.map((f) => `<option value="${esc(f)}">`).join('')}</datalist></div>
+      <div class="field"><label for="oc-c">CNPJ</label><input id="oc-c" data-in="cnpj" inputmode="numeric" value="${esc(d.cnpj)}" placeholder="00.000.000/0000-00" maxlength="20"></div>
+      <div class="grid2"><div class="field"><label for="oc-nf">Nº da nota</label><input id="oc-nf" data-in="nf" value="${esc(d.nf)}" placeholder="Ex.: 12345" maxlength="30"></div>
+        <div class="field"><label for="oc-v">Valor</label><input id="oc-v" data-in="valor" inputmode="decimal" value="${esc(String(d.valor || '').replace('.', ','))}" placeholder="Ex.: 1.250,00"></div></div>
+      <div class="field"><span class="lbl">OC ou requisição</span>${chips([{ v: 'OC', label: 'OC', on: d.tipo !== 'Req' }, { v: 'Req', label: 'Requisição', on: d.tipo === 'Req' }], 'tipo')}
+        <input id="oc-n" data-in="num" value="${esc(d.num)}" placeholder="Nº da ${d.tipo === 'Req' ? 'requisição' : 'OC'} · ex.: 4500123" maxlength="30" aria-label="Número da ${d.tipo === 'Req' ? 'requisição' : 'OC'}" style="margin-top:6px"></div>
+      <div class="field"><div class="between"><span class="lbl">Código do produto da nota</span><button type="button" class="pill" data-a="codigos" aria-expanded="${!!d.verCod}">${icon('search', 13)} ${d.verCod ? 'Fechar' : 'Códigos salvos'}</button></div>
+        ${d.verCod ? listaCat('usarCod', 'Toque num produto para usar o código.') : ''}
         ${d.itens.map(itRow).join('')}
-        <button type="button" class="add" data-a="itAdd">${icon('plus', 16)} Adicionar item</button>
-        <div class="tiny">Digite o código e o nome vem sozinho (ou o contrário), com o que você já usou antes.</div>${datalistsCod()}</div>
-      ${janelaCampo(d, 'Janela (semana da entrada)')}
-      <div class="field"><span class="lbl">Loja (opcional)</span>${chips(['Geral', ...LOJAS].map((v) => ({ v, label: v === 'Geral' ? 'Geral / sem loja' : v, on: d.loja === v })), 'lj')}</div>
+        <button type="button" class="add" data-a="itAdd">${icon('plus', 16)} Outro código</button>
+        <div class="tiny">O código fica salvo: da próxima vez, digite o código e o nome do produto vem sozinho (ou o contrário).</div>${datalistsCod()}</div>
+      ${janelaCampo(d, 'Semana')}
+      <div class="field"><span class="lbl">Status</span>${chips(Object.entries(STATUS_OC).map(([v, s]) => ({ v, label: s.ic + ' ' + s.l, on: d.status === v, color: v === 'autorizada' ? '#1E8E4E' : v === 'recusada' ? '#E0244F' : '#F2B630' })), 'st')}</div>
       <div class="field"><label for="oc-o">Observações</label><input id="oc-o" data-in="obs" value="${esc(d.obs || '')}" placeholder="Pedido, contato…" maxlength="160"></div>
       ${ex && ex.entrada ? `<div class="tiny">Entrada dada em ${br(ex.entrada)}</div>` : ''}
       <div class="actions">${ex ? '<button class="btn danger" data-a="del">Excluir</button>' : ''}${ex && !ex.entrada ? '<button class="btn" data-a="entrada">Dar entrada</button>' : ''}<button class="btn primary" data-a="save">Salvar</button></div>`,
     on: {
-      forn: (v) => { d.forn = v; }, num: (v) => { d.num = v; }, nf: (v) => { d.nf = v; }, valor: (v) => { d.valor = v; }, obs: (v) => { d.obs = v; },
+      forn: (v) => { d.forn = v; const c = cnpjDe(v); if (c && !String(d.cnpj || '').trim()) { d.cnpj = c; const el = document.getElementById('oc-c'); if (el) el.value = c; } },
+      cnpj: (v) => { d.cnpj = v; }, num: (v) => { d.num = v; }, nf: (v) => { d.nf = v; }, valor: (v) => { d.valor = v; }, obs: (v) => { d.obs = v; },
       tipo: (x) => { d.tipo = x.v; renderSheet(); },
       st: (x) => { d.status = x.v; renderSheet(); },
       lj: (x) => { d.loja = x.v; renderSheet(); },
       ...itensOn(d),
-      itQtd: (v, ds) => { d.itens[ds.i].qtd = v; }, itUn: (v, ds) => { d.itens[ds.i].un = v; },
       itAdd: () => { d.itens.push(novoIt()); renderSheet(); setTimeout(() => document.querySelector(`#sheet [data-in="itCod"][data-i="${d.itens.length - 1}"]`)?.focus(), 30); },
       itDel: (ds) => { d.itens.splice(Number(ds.i), 1); renderSheet(); },
       codigos: () => { d.verCod = !d.verCod; renderSheet(); if (d.verCod) setTimeout(() => document.getElementById('cat-busca')?.focus(), 30); },
@@ -205,22 +213,21 @@ function abrirOc(id, mkTela) {
         const e = catOrdenado()[ds.i]; if (!e) return;
         let it = d.itens.find((x) => !String(x.cod || '').trim() && !String(x.item || '').trim());
         if (!it) { it = novoIt(); d.itens.push(it); }
-        Object.assign(it, { cod: e.cod || '', item: e.item || '', un: it.un || e.un || '' });
-        d.verCod = false; renderSheet(); toast('Item adicionado · ' + (e.cod ? e.cod + ' ' : '') + e.item);
+        Object.assign(it, { cod: e.cod || '', item: e.item || '' });
+        d.verCod = false; renderSheet(); toast('Código colocado · ' + (e.cod ? e.cod + ' ' : '') + e.item);
       },
       ...janelaOn(d),
       del: () => { closeSheet(); comDesfazer('oc-del:' + id, `[data-id="${id}"]`, 'excluir', () => update((s) => { s.ocs = s.ocs.filter((y) => y.id !== id); }), 'Excluída · ' + nomeOc(ex)); },
       entrada: () => { if (!salvar()) return; closeSheet(); darEntrada(id); },
-      save: () => { if (salvar()) { closeSheet(); toast((ex ? 'Salvo' : 'Adicionada') + ' · ' + (d.sem ? 'semana ' + d.sem : 'mês todo') + ' de ' + monthName(d.mes).toLowerCase()); } }
+      save: () => { if (salvar()) { closeSheet(); toast((ex ? 'Salvo' : 'Adicionada') + ' · ' + lojaNome(d.loja) + ' · ' + (d.sem ? 'semana ' + d.sem : 'mês todo')); } }
     }
   }));
-  setTimeout(() => { if (!ex) document.getElementById('oc-f')?.focus(); }, 60);
   function salvar() {
     const itens = d.itens.map((i) => ({ id: i.id || uid(), cod: String(i.cod || '').trim(), item: String(i.item || '').trim(), qtd: String(i.qtd || '').trim(), un: String(i.un || '').trim() })).filter((i) => i.cod || i.item);
-    if (![d.forn, d.num, d.nf].some((v) => String(v || '').trim()) && !itens.length) { toast('Preencha o fornecedor, o nº da OC/requisição, o nº da nota ou os itens'); return false; }
+    if (![d.forn, d.num, d.nf].some((v) => String(v || '').trim()) && !itens.length) { toast('Preencha o fornecedor, o nº da nota, a OC ou o código'); return false; }
     update((s) => {
       s.ocs = s.ocs || [];
-      const campos = { forn: d.forn.trim(), tipo: d.tipo === 'Req' ? 'Req' : 'OC', status: d.status, num: d.num.trim(), nf: d.nf.trim(), valor: num(d.valor) || '', itens, loja: d.loja, mes: d.mes, sem: d.sem, prazo: prazoDe(d.mes, d.sem), obs: (d.obs || '').trim() };
+      const campos = { forn: d.forn.trim(), cnpj: fmtCnpj(d.cnpj), tipo: d.tipo === 'Req' ? 'Req' : 'OC', status: d.status, num: d.num.trim(), nf: d.nf.trim(), valor: num(d.valor) || '', itens, loja: d.loja || 'Geral', mes: d.mes, sem: d.sem, prazo: prazoDe(d.mes, d.sem), obs: (d.obs || '').trim() };
       guardarCodigos(s, itens, ex ? ex.itens || [] : []);
       if (ex) Object.assign(s.ocs.find((y) => y.id === id), campos);
       else s.ocs.push({ id: uid(), ...campos, entrada: '', criado: today() });
@@ -237,31 +244,26 @@ function porLoja(itens) {
   itens.forEach((x) => { const k = lojaTxt(x.loja) || 'Geral'; if (!m.has(k)) m.set(k, []); m.get(k).push(x); });
   return [...m].sort((a, b) => (ord.indexOf(a[0]) + 1 || 99) - (ord.indexOf(b[0]) + 1 || 99));
 }
-function tabelaOc(G, mk) {
-  const com = G.filter((g) => g.itens.length);
-  const todos = com.flatMap((g) => g.itens);
-  const n = todos.length, geral = todos.reduce((a, x) => a + (Number(x.valor) || 0), 0);
-  const v = (x) => (Number(x.valor) ? Number(x.valor).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.') : '');
-  const cel = (x) => x.entrada ? `<td class="pl-st pl-ok">✓ Entrada ${br(x.entrada).slice(0, 5)}</td>` : `<td class="pl-st pl-${STATUS_OC[stOc(x)].c}">${STATUS_OC[stOc(x)].ic} ${stOc(x) === 'aguardando' ? 'Aguardando' : STATUS_OC[stOc(x)].l}</td>`;
-  let r = 0; // nº da linha, como na planilha
-  const ln = () => `<th class="pl-i" scope="row">${++r}</th>`;
-  const cabN = ln();
-  const linhas = com.map((g) => `<tr class="pl-g">${ln()}<td colspan="5">${esc(g.titulo.replace(/^[⏳✓✕] /, ''))}</td></tr>`
-    + porLoja(g.itens).map(([lj, its]) => (ui.agr === 'loja' ? '' : `<tr class="pl-sg">${ln()}<td colspan="5">${icon('store', 11)} ${esc(lj)}</td></tr>`)
-      + its.map((x) => `<tr class="pl-row" data-a="ocOpen" data-id="${x.id}" data-k="oc" tabindex="0">${ln()}
-          <td><span class="pl-tp">${x.tipo === 'Req' ? 'Req.' : 'OC'}</span> ${esc(x.num || '—')}</td>
-          <td>${esc(x.nf || '')}</td>
-          <td class="pl-f">${esc(x.forn || '—')}${(x.itens || []).length ? `<span class="pl-its">${esc(x.itens.map((i) => (i.cod ? i.cod + ' ' : '') + i.item + (i.qtd ? ' (' + i.qtd + (i.un ? ' ' + i.un : '') + ')' : '')).join(' · '))}</span>` : ''}</td>
-          <td class="pl-v">${v(x)}</td>${cel(x)}</tr>`).join('')).join('')).join('');
-  return `<div class="oc-print pl">
-    <div class="pl-h"><b>OCs e requisições · ${monthName(mk)} ${mk.slice(0, 4)}</b><span>${ui.loja === 'Todos' ? 'Todas as lojas' : esc(ui.loja)} · ${n} ${n === 1 ? 'linha' : 'linhas'}</span></div>
-    <div class="pl-w"><table class="pl-tb">
-      <thead><tr class="pl-abc"><th class="pl-i"></th><th>A</th><th>B</th><th>C</th><th>D</th><th>E</th></tr>
-      <tr class="pl-cab">${cabN}<th>OC / Req.</th><th>Nº nota</th><th class="pl-f">Fornecedor</th><th class="pl-v">Valor (R$)</th><th>Status</th></tr></thead>
-      <tbody>${linhas || `<tr>${ln()}<td colspan="5" class="pl-vazio">Nenhuma OC ou requisição neste mês. Toque em "Nova OC / requisição".</td></tr>`}</tbody>
-      ${n ? `<tfoot><tr class="pl-tot">${ln()}<td colspan="3">Total · ${n} ${n === 1 ? 'linha' : 'linhas'}</td><td class="pl-v">${geral.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.')}</td><td></td></tr></tfoot>` : ''}
-    </table></div>
-    <div class="oc-print-p">Gerado em ${br(today())}</div></div>`;
+function tabelaOc(G) {
+  const v = (x) => (Number(x.valor) ? brl(x.valor) : '—');
+  const st = (x) => x.entrada ? `<span class="oc-st ok">✓ Entrada ${br(x.entrada).slice(0, 5)}</span>` : `<span class="oc-st ${STATUS_OC[stOc(x)].c}">${STATUS_OC[stOc(x)].ic} ${stOc(x) === 'aguardando' ? 'Aguardando' : STATUS_OC[stOc(x)].l}</span>`;
+  const cods = (x) => (x.itens || []).filter((i) => i.cod || i.item).map((i) => `<span class="ocg-cod" title="${esc(i.item || '')}">${esc(i.cod || i.item)}</span>`).join('') || '—';
+  const linha = (x) => `<div class="ocg-r" data-a="ocOpen" data-id="${x.id}" data-k="oc" role="button" tabindex="0">
+      <div class="c-forn">${esc(x.forn || '—')}</div>
+      <div class="c-cnpj" data-l="CNPJ">${esc(x.cnpj || "—")}</div>
+      <div data-l="Nº nota">${esc(x.nf || '—')}</div>
+      <div class="c-val" data-l="Valor">${v(x)}</div>
+      <div data-l="${x.tipo === 'Req' ? 'Requisição' : 'OC'}">${x.tipo === 'Req' ? '<small>Req.</small> ' : ''}${esc(x.num || '—')}</div>
+      <div data-l="Cód.">${cods(x)}</div>
+      <div class="c-st">${st(x)}</div></div>`;
+  const cab = '<div class="ocg-h"><div>Fornecedor</div><div>CNPJ</div><div>Nº nota</div><div class="c-val">Valor</div><div>OC</div><div>Cód.</div><div>Status</div></div>';
+  return G.map((g) => {
+    const tot = g.itens.reduce((a, x) => a + (Number(x.valor) || 0), 0);
+    return `<section class="card ocw ${g.atual ? 'cur' : ''}">
+      <div class="ocw-h"><b>${esc(g.titulo)}</b>${g.atual ? '<span class="em-agora">esta semana</span>' : ''}<span class="grow"></span><span class="small">${g.itens.length ? g.itens.length + (g.itens.length === 1 ? ' nota' : ' notas') + (tot ? ' · ' + brl(tot) : '') : ''}</span></div>
+      ${g.itens.length ? `<div class="ocg">${cab}${porLoja(g.itens).map(([lj, its]) => `<div class="ocg-lj">${icon('store', 13)} ${esc(lj === 'Geral' ? 'Geral / sem loja' : lj)} <span>${its.length}</span></div>${its.map(linha).join('')}`).join('')}</div>` : '<div class="em-vazio">Nada nesta semana</div>'}
+    </section>`;
+  }).join('');
 }
 
 export function emissoesPendentes(l = 'Todos') { return nPend(l) + evPend(l).length + nOc(l); }
@@ -308,6 +310,7 @@ export function render() {
         <div class="tlist">${feitas.map(linhaFeita).join('') || '<div class="empty">Nenhuma ainda.</div>'}</div></section>
       <button class="fab" data-a="new" aria-label="Nova nota ou OC">${icon('plus', 24)}<span class="fab-l">Nova nota / OC</span></button>`;
   } else if (ui.aba === 'ocs') {
+    ui.agr = 'semana';
     const doMes = listaOc().filter((x) => naLoja(ui.loja, x) && mesDe(x) === mk);
     const antigas = mk === cur ? listaOc().filter((x) => naLoja(ui.loja, x) && !x.entrada && mesDe(x) < cur) : [];
     const ordOc = (a, b) => (!!a.entrada - !!b.entrada) || (a.forn || '').localeCompare(b.forn || '');
@@ -350,11 +353,10 @@ export function render() {
     }
     G.forEach((x) => { grupos[x.g] = x.itens.map((y) => y.id); });
     const totMes = doMes.reduce((a, x) => a + (Number(x.valor) || 0), 0);
-    const agrupar = `<div class="oc-agr"><span class="small">Agrupar por</span><div class="seg" role="group" aria-label="Agrupar por">${[['semana', 'Semana'], ['loja', 'Loja'], ['forn', 'Fornecedor'], ['status', 'Status']].map(([v, l]) => `<button class="${ui.agr === v ? 'on' : ''}" data-a="ocAgr" data-v="${v}" aria-pressed="${ui.agr === v}">${l}</button>`).join('')}</div>
-      <button class="pill" data-a="codigos">${icon('search', 13)} Códigos salvos · ${catalogo().length}</button></div>`;
     corpo = `${nav}
-      <div class="oc-topo">${agrupar}<button class="btn primary" data-a="ocNew">${icon('plus', 16)} Nova OC / requisição</button></div>
-      ${tabelaOc(G, mk)}
+      <div class="oc-topo"><span class="small">${doMes.length} ${doMes.length === 1 ? 'nota' : 'notas'} em ${monthName(mk).toLowerCase()}${totMes ? ' · <b>' + brl(totMes) + '</b>' : ''}</span>
+        <span class="grow"></span><button class="pill" data-a="codigos">${icon('search', 13)} Códigos salvos · ${catalogo().length}</button><button class="btn primary" data-a="ocNew">${icon('plus', 16)} Nova linha</button></div>
+      ${tabelaOc(G)}
       <div class="tiny mt8">Toque numa linha para editar, autorizar ou dar entrada. Segure (ou clique com o botão direito) para mudar o status rápido.</div>`;
   } else {
     const doMes = eventos(ui.loja).filter((e) => monthKey(e.data) === mk);
