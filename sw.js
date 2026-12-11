@@ -1,6 +1,6 @@
 ﻿// Funciona offline: busca a versÃ£o mais nova quando tem internet e usa a cÃ³pia salva quando nÃ£o tem.
 // Seus dados NÃƒO ficam aqui; ficam no armazenamento do navegador (localStorage) e nÃ£o sÃ£o apagados por atualizaÃ§Ãµes.
-const CACHE = 'minha-rotina-v64';
+const CACHE = 'minha-rotina-v65';
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'js/app.js', 'js/util.js', 'js/store.js', 'js/ai.js', 'js/logic.js', 'js/ui.js', 'js/version.js', 'js/pasta.js', 'js/computador.js', 'js/busca.js', 'js/janela.js', 'js/avisos.js', 'js/md.js', 'js/anexos.js', 'js/nuvem.js',
