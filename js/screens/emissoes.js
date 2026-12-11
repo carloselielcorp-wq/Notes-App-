@@ -312,7 +312,7 @@ function abrirOc(id, mkTela, lojaIni, semIni) {
         ${d.itens.map(itRow).join('')}
         <button type="button" class="add" data-a="itAdd">${icon('plus', 16)} Outro código</button>
         <div class="tiny">Os códigos ficam salvos no fornecedor (pelo CNPJ) e aparecem da próxima vez.</div>${datalistsCod()}</div>
-      <div class="field"><label for="oc-n">OC</label><input id="oc-n" data-in="num" value="${esc(d.num)}" placeholder="Nº da OC · ex.: 4500123" maxlength="30"></div>
+      <div class="field"><div class="oc-tipo-l"><label for="oc-n">${d.tipo === 'Req' ? 'Nº da requisição' : 'Nº da OC'}</label><span class="seg oc-tipo" role="group" aria-label="OC ou requisição"><button type="button" class="${d.tipo !== 'Req' ? 'on' : ''}" data-a="ocTipo" data-v="OC" aria-pressed="${d.tipo !== 'Req'}">OC</button><button type="button" class="${d.tipo === 'Req' ? 'on' : ''}" data-a="ocTipo" data-v="Req" aria-pressed="${d.tipo === 'Req'}">Requisição</button></span></div><input id="oc-n" data-in="num" value="${esc(d.num)}" placeholder="${d.tipo === 'Req' ? 'Nº da requisição · ex.: 1520' : 'Nº da OC · ex.: 4500123'}" maxlength="30"></div>
       <div class="field"><span class="lbl">Nota (arquivo)</span><div class="anexo">${d.anexo ? `<button type="button" class="pill" data-a="fVer">${icon('doc', 13)} ${esc(d.anexo.original || 'Nota')} · ${tamanhoTxt(d.anexo.tamanho || 0)}</button><button type="button" class="pill" data-a="fTirar">Remover</button>`
         : d.enviando ? '<span class="small">Enviando a nota…</span>' : `<label class="btn anexo-btn">${icon('clip', 14)} Anexar a nota (PDF, foto ou planilha)<input type="file" accept=".pdf,image/*,.xml,.xlsx,.xls,.csv" data-ch="fArq" hidden></label>`}</div></div>
       ${janelaCampo(d, 'Semana')}
@@ -320,6 +320,7 @@ function abrirOc(id, mkTela, lojaIni, semIni) {
       <div class="field"><label for="oc-o">Observações (opcional)</label><input id="oc-o" data-in="obs" value="${esc(d.obs || '')}" placeholder="Pedido, contato…" maxlength="160"></div>
       <div class="actions">${ex ? '<button class="btn danger" data-a="del">Excluir</button>' : ''}<button class="btn primary" data-a="save">Salvar</button></div>`,
     on: {
+      ocTipo: (ds) => { d.tipo = ds.v; renderSheet(); },
       forn: (v) => { d.forn = v; const f = fornPorNome(v); if (f && !soDig(d.cnpj)) { d.cnpj = f.cnpj; const el = document.getElementById('oc-c'); if (el) el.value = f.cnpj; } atualizaCods(); },
       cnpj: (v) => { d.cnpj = v; const f = fornPorCnpj(v); if (f && f.nome && !String(d.forn || '').trim()) { d.forn = f.nome; const el = document.getElementById('oc-f'); if (el) el.value = f.nome; } atualizaCods(); },
       num: (v) => { d.num = v; }, nf: (v) => { d.nf = v; }, valor: (v) => { d.valor = v; }, obs: (v) => { d.obs = v; }, emissao: (v) => { d.emissao = v; },
@@ -351,7 +352,7 @@ function abrirOc(id, mkTela, lojaIni, semIni) {
     if (![d.forn, d.cnpj, d.num, d.nf].some((v) => String(v || '').trim()) && !itens.length) { toast('Preencha o fornecedor, o CNPJ, a nota ou a OC'); return false; }
     update((s) => {
       s.ocs = s.ocs || [];
-      const campos = { forn: d.forn.trim(), cnpj: fmtCnpj(d.cnpj), num: d.num.trim(), nf: d.nf.trim(), emissao: d.emissao || '', valor: num(d.valor) || '', itens, anexo: d.anexo || null, loja: d.loja || 'Geral', mes: d.mes, sem: d.sem, prazo: prazoDe(d.mes, d.sem), obs: (d.obs || '').trim() };
+      const campos = { tipo: d.tipo === 'Req' ? 'Req' : 'OC', forn: d.forn.trim(), cnpj: fmtCnpj(d.cnpj), num: d.num.trim(), nf: d.nf.trim(), emissao: d.emissao || '', valor: num(d.valor) || '', itens, anexo: d.anexo || null, loja: d.loja || 'Geral', mes: d.mes, sem: d.sem, prazo: prazoDe(d.mes, d.sem), obs: (d.obs || '').trim() };
       if (anexoOrig && d.anexo !== anexoOrig) removerArquivo(anexoOrig);
       guardarCodigos(s, itens, ex ? ex.itens || [] : []);
       s.fornOc = { ...fornecedoresDe(s) };
@@ -377,20 +378,20 @@ function tabelaOc(loja, itens, mk, sem) {
       <span class="small">${itens.length ? itens.length + (itens.length === 1 ? ' nota' : ' notas') + (tot ? ' · ' + brl(tot) : '') : ''}</span><span class="grow"></span>
       <button class="pill" data-a="ocNew" data-loja="${esc(loja)}">${icon('plus', 13)} Adicionar</button></div>
     <div class="ocx-wrap"><table class="ocx-t ocx-d">
-      <thead><tr><th>Fornecedor</th><th>CNPJ</th><th>Nº nota</th><th>Emissão</th><th class="num">Valor</th><th>Cód. item</th><th>OC</th><th>Status</th></tr></thead>
+      <thead><tr><th>Fornecedor</th><th>CNPJ</th><th>Nº nota</th><th>Emissão</th><th class="num">Valor</th><th>Cód. item</th><th>OC / Req.</th><th>Status</th></tr></thead>
       <tbody>${itens.map((x) => `<tr data-a="ocOpen" data-id="${x.id}" data-k="oc" tabindex="0">
         <td class="ocx-f">${nd(x.forn)}</td><td class="ocx-cnpj">${nd(x.cnpj)}</td><td class="ocx-dt">${nd(x.nf)}${clip(x)}</td><td class="ocx-dt">${x.emissao ? br(x.emissao) : '<span class="ocx-nd">—</span>'}</td>
         <td class="num">${Number(x.valor) ? brl(x.valor) : '<span class="ocx-nd">—</span>'}</td><td>${cods(x)}</td>
-        <td>${x.num ? `<span class="ocx-oc">${x.tipo === 'Req' ? 'Req. ' : ''}${esc(x.num)}</span>` : '<span class="ocx-nd">—</span>'}</td><td class="ocx-sc">${aut(x)}</td></tr>`).join('')
+        <td>${x.num ? `<span class="ocx-oc${x.tipo === 'Req' ? ' req' : ''}" title="${x.tipo === 'Req' ? 'Requisição' : 'Ordem de compra'}">${x.tipo === 'Req' ? 'Req ' : 'OC '}${esc(x.num)}</span>` : '<span class="ocx-nd">—</span>'}</td><td class="ocx-sc">${aut(x)}</td></tr>`).join('')
         || '<tr class="ocx-vazio"><td colspan="8">Nada nesta semana. Toque em Adicionar.</td></tr>'}</tbody>
       ${itens.length > 1 ? `<tfoot><tr><td colspan="4">Total</td><td class="num">${brl(tot)}</td><td colspan="3"></td></tr></tfoot>` : ''}
     </table>
     <table class="ocx-t ocx-m">
-      <thead><tr><th>Fornecedor<small>CNPJ</small></th><th>Nº nota<small>Emissão · OC</small></th><th class="num">Valor<small>Cód. item</small></th></tr></thead>
+      <thead><tr><th>Fornecedor<small>CNPJ</small></th><th>Nº nota<small>Emissão · OC/Req.</small></th><th class="num">Valor<small>Cód. item</small></th></tr></thead>
       <tbody>${itens.map((x) => `<tr data-a="ocOpen" data-id="${x.id}" data-k="oc">
         <td><span class="ocx-f">${nd(x.forn)}</span><small class="ocx-cnpj">${nd(x.cnpj)}</small><div class="ocx-stm">${aut(x)}</div></td>
-        <td>${nd(x.nf)}${clip(x)}<small>${x.emissao ? br(x.emissao).slice(0, 5) + ' ' : ''}${x.num ? `<span class="ocx-oc">${x.tipo === 'Req' ? 'Req. ' : ''}${esc(x.num)}</span>` : '<span class="ocx-nd">—</span>'}</small></td>
-        <td class="num">${Number(x.valor) ? brl(x.valor) : '<span class="ocx-nd">—</span>'}<small>${cods(x)}</small></td><td class="ocx-nt">${anx(x, true)}</td></tr>`).join('')
+        <td>${nd(x.nf)}${clip(x)}<small>${x.emissao ? br(x.emissao).slice(0, 5) + ' ' : ''}${x.num ? `<span class="ocx-oc${x.tipo === 'Req' ? ' req' : ''}" title="${x.tipo === 'Req' ? 'Requisição' : 'Ordem de compra'}">${x.tipo === 'Req' ? 'Req ' : 'OC '}${esc(x.num)}</span>` : '<span class="ocx-nd">—</span>'}</small></td>
+        <td class="num">${Number(x.valor) ? brl(x.valor) : '<span class="ocx-nd">—</span>'}<small>${cods(x)}</small></td></tr>`).join('')
         || '<tr class="ocx-vazio"><td colspan="3">Nada nesta semana. Toque em Adicionar.</td></tr>'}</tbody>
       ${itens.length > 1 ? `<tfoot><tr><td colspan="2">Total</td><td class="num">${brl(tot)}</td></tr></tfoot>` : ''}
     </table>
