@@ -144,11 +144,11 @@ export function render() {
       <a class="rk-abrir" href="#/${x.rota}">Abrir ${esc(x.nome)} ${icon('next', 13)}</a></div>`;
   const linha = (x, i) => `<div class="rk-item ${ui.aberto === x.k ? 'aberto' : ''}">
       <button class="rk-l" data-a="abrir" data-k="${x.k}" aria-expanded="${ui.aberto === x.k}">
-      <span class="rk-n">${i + 1}</span>
-      <span class="rk-ic" style="color:${pctColor(x.pct)}">${icon(x.ic, 15)}</span>
-      <span class="rk-t"><span class="rk-top"><b>${esc(x.nome)}</b><span class="rk-p" style="color:${pctColor(x.pct)}">${x.pct}</span></span>
-        ${bar(x.pct, pctColor(x.pct), 4)}<span class="rk-m">${esc(x.txt)}</span></span>
-      <span class="rk-seta">${icon('next', 14)}</span></button>
+      <span class="rk-n">${i + 1}º</span>
+      <span class="rk-ic">${icon(x.ic, 17)}</span>
+      <span class="rk-t"><b class="rk-nome">${esc(x.nome)}</b><span class="rk-m">${esc(x.txt)}</span>${bar(x.pct, pctColor(x.pct), 6)}</span>
+      <span class="rk-p ${x.pct >= 80 ? 'bom' : x.pct >= 50 ? 'medio' : 'ruim'}" aria-label="Nota ${x.pct}">${x.pct}</span>
+      <span class="rk-seta">${icon('next', 16)}</span></button>
       ${ui.aberto === x.k ? detalhe(x) : ''}</div>`;
   const nav = `<div class="rk-nav"><button class="ibtn" data-a="ant" aria-label="Período anterior">${icon('back', 16)}</button><b>${esc(p.nome)}</b><button class="ibtn" data-a="prox" aria-label="Próximo período" ${p.atual ? 'disabled style="opacity:.3"' : ''}>${icon('next', 16)}</button>${p.atual ? '' : '<button class="lnk small" data-a="hoje">voltar para agora</button>'}</div>`;
   return {
@@ -159,9 +159,9 @@ export function render() {
       <section class="card rk-geral"><div><div class="small">Nota geral ${ui.per === 'semana' ? 'da semana' : 'do mês'}${todas() ? '' : ' · ' + esc(ui.loja)}</div><div class="tiny">média de ${L.length} parte${L.length === 1 ? '' : 's'} com algo no período</div></div>
         <b class="rk-g" style="color:${geral === null ? 'var(--dim)' : pctColor(geral)}">${geral === null ? '—' : geral}</b></section>
       <div class="rk-cols">
-        <section class="card"><div class="card-h"><span class="t">Precisa de mais atenção</span><span class="small">${atencao.length}</span></div>
+        <section class="card rk-card rk-atn"><div class="card-h"><span class="t">⚠ Precisa de mais atenção</span><span class="rk-cnt">${atencao.length}</span></div>
           ${atencao.map(linha).join('') || '<div class="empty">Nada abaixo de ' + BOM + '. Tudo em ordem!</div>'}</section>
-        <section class="card"><div class="card-h"><span class="t">Está bom</span><span class="small">${bom.length}</span></div>
+        <section class="card rk-card rk-ok-c"><div class="card-h"><span class="t">✓ Está bom</span><span class="rk-cnt">${bom.length}</span></div>
           ${bom.map(linha).join('') || '<div class="empty">Nada chegou a ' + BOM + ' ainda.</div>'}</section>
       </div>
       <div class="tiny mt8">Está bom a partir de ${BOM}, sem nada vencendo. Toque num indicador para ver o que está pendente.</div>`,
