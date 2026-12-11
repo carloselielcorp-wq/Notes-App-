@@ -8,6 +8,8 @@ import { header, icon, lojaTabs, chips, comDesfazer, refresh, openSheet, closeSh
 import { today, br, esc, uid, monthKey, monthLen, addMonths, monthName, addDays, dow } from '../util.js';
 import { verAnexo, salvarAnexo, removerArquivo, tamanhoTxt } from '../anexos.js';
 import { lerPlanilha, dataPlanilha } from '../planilha.js';
+import { tabelaEventos, marcarEvento, trazerEventosDaAgenda } from '../eventos-tabela.js';
+import { abrirFesta } from './agenda.js';
 
 const ui = { loja: 'Todos', aba: 'notas', mes: null, agr: 'semana' };
 const grupos = {}; // grupo → ids das OCs (para Copiar / Autorizar / Dar entrada em todas)
@@ -560,26 +562,15 @@ export function render() {
       ${lojas.filter((l) => l !== 'Geral' || porLj('Geral').length).map((l) => tabelaOc(l, porLj(l), mk, sel)).join('')}
       <div class="tiny mt8">Toque numa linha para editar. Os códigos de item ficam salvos no fornecedor, pelo CNPJ.</div>`;
   } else {
-    const doMes = eventos(ui.loja).filter((e) => monthKey(e.data) === mk);
-    const antigos = mk === cur ? eventos(ui.loja).filter((e) => !e.notaEmitida && monthKey(e.data) < cur) : [];
-    const linhaEv = (e) => {
-      const tipo = e.notaEmitida ? 'feita' : e.data <= t ? 'pend' : 'prox';
-      const meta = [e.ticket && e.nome ? 'Ticket ' + e.ticket : '', Number(e.valor) ? brl(e.valor) : '', Number(e.pessoas) ? e.pessoas + ' pessoas' : '', lojaTxt(e.loja)].filter(Boolean).join(' · ');
-      const cor = tipo === 'feita' ? 'var(--green)' : tipo === 'pend' ? 'var(--red)' : 'var(--dim)';
-      return `<div class="tl tl-link ${tipo === 'feita' ? 'done' : ''}" data-a="abrirEv" data-id="${e.id}" data-k="ev">
-        <span class="dot" style="background:${cor};margin:0 4px"></span>
-        <span class="tl-t">${esc(nomeEv(e))}${meta ? `<span class="tl-m">${esc(meta)}</span>` : ''}</span>
-        ${e.anexo ? `<button class="pill" data-a="anexo" data-id="${e.id}" title="Ver a nota anexada">${icon('doc', 13)} Nota</button>` : ''}
-        <span class="tl-d ${tipo === 'pend' ? 'late' : ''}">${tipo === 'feita' ? '✓ Nota emitida · ' : tipo === 'pend' ? 'Sem nota · ' : 'Evento '}${br(e.data)}</span>
-        ${tipo === 'feita' ? '' : `<button class="pill" data-a="emitir" data-id="${e.id}" data-k="ev">${icon('check', 13)} Emitida</button>`}</div>`;
-    };
-    const ord = (a, b) => a.data.localeCompare(b.data);
-    const semNotaMes = doMes.filter((e) => !e.notaEmitida && e.data <= t).length;
+    // lista de tudo que teve de eventos no mês (mesmo estilo das OCs)
+    setTimeout(trazerEventosDaAgenda, 0);
+    const ord = (a, b) => (a.data + (a.hora || '')).localeCompare(b.data + (b.hora || ''));
+    const doMes = eventos(ui.loja).filter((e) => monthKey(e.data) === mk).sort(ord);
+    const antigos = mk === cur ? eventos(ui.loja).filter((e) => !e.notaEmitida && monthKey(e.data) < cur).sort(ord) : [];
     corpo = `${nav}
-      <section class="card"><div class="card-h"><span class="t">Eventos de ${monthName(mk).toLowerCase()}</span><span class="small">${doMes.length}${semNotaMes ? ' · ' + semNotaMes + ' sem nota' : ''}</span></div>
-        ${antigos.length ? bloco('Meses anteriores, ainda sem nota', antigos.sort(ord), linhaEv, false) : ''}
-        ${ws.map((w) => bloco(rotSemLongo(w), doMes.filter((e) => e.data >= w.ini && e.data <= w.fim).sort(ord), linhaEv, t >= w.ini && t <= w.fim, 'Nenhum evento')).join('')}
-        <div class="tiny mt8">Os eventos vêm da Agenda (aba Eventos). Toque num evento para abrir a Agenda e anexar a nota.</div></section>`;
+      ${antigos.length ? tabelaEventos(antigos, t, 'Meses anteriores, ainda sem nota') : ''}
+      ${tabelaEventos(doMes, t, 'Eventos de ' + monthName(mk).toLowerCase())}
+      <div class="tiny mt8">Os eventos aparecem também no calendário da Agenda, e o que você marcar como Evento no calendário aparece aqui. Toque numa linha para abrir o relatório do evento.</div>`;
   }
 
   return {
@@ -628,6 +619,11 @@ export function render() {
       },
       open: (d) => abrir(d.id),
       abrirEv: () => { location.hash = '#/agenda'; },
+      evAbrir: (d) => abrirFesta(d.id),
+      evNovo: () => abrirFesta(null, { data: mk === cur ? t : mk + '-01', loja: ui.loja !== 'Todos' ? ui.loja : LOJAS[0] }),
+      evNota: (d) => marcarEvento(d.id, 'notaEmitida'),
+      evTicket: (d) => marcarEvento(d.id, 'anexoTicket'),
+      evVerAnexo: (d) => { const e = (get().eventos || []).find((x) => x.id === d.id); if (e && e.anexo) verAnexo(e.anexo); },
       anexo: (d) => { const e = (get().eventos || []).find((x) => x.id === d.id); if (e && e.anexo) verAnexo(e.anexo); },
       emitir: (d) => emitir(d.id, d.k),
       menu: (alvo) => {

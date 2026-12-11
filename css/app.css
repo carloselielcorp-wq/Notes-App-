@@ -2027,3 +2027,8 @@ a.lnk-card { display: block; color: inherit; text-decoration: none; }
 .ocx-t.ocx-m { min-width: 0; font-size: 12px; }
 .ocx-t.ocx-m td, .ocx-t.ocx-m th { padding: 6px 8px; }
 @media (max-width: 600px) { .ocx-lj { font-size: 13px; } .ocs-tit b { font-size: 13px; } }
+.nota-cks { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.ocx-st.cz { background: #F1F3F6; color: #5B6472; border-color: #DDE1E7; }
+.ev-sts { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.ocx-t.ocx-m td.ev-sts { display: table-cell; }
+.ocx-t.ocx-m td.ev-sts .ocx-st { display: flex; margin: 0 0 4px auto; width: max-content; }

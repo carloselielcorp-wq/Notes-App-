@@ -7,6 +7,7 @@ import { openTask } from './tasksheet.js';
 import { programarAviso } from './avisos.js';
 import { marcarAviso } from '../avisos.js';
 import { salvarAnexo, removerArquivo, verAnexo, tamanhoTxt } from '../anexos.js';
+import { tabelaEventos, marcarEvento, trazerEventosDaAgenda } from '../eventos-tabela.js';
 
 export const TYPES = {
   reuniao: ['Reunião', '#2F6BFF'],
@@ -185,6 +186,7 @@ export function render() {
   const days = ui.view === 'week' ? Array.from({ length: 7 }, (_, i) => addDays(weekStart(ui.sel), i)) : [ui.sel];
   const body = ui.view === 'month' ? monthGrid() + painelDia() : timeGrid(days);
   const abas = `<div class="seg ag-abas" role="group" aria-label="Calendário, eventos ou extras"><button class="${ui.aba === 'cal' ? 'on' : ''}" data-a="aba" data-v="cal">${icon('cal', 14)} Calendário</button><button class="${ui.aba === 'eventos' ? 'on' : ''}" data-a="aba" data-v="eventos">${icon('star', 14)} Eventos do mês</button><a class="ag-link" href="#/extras">${icon('users', 14)} Extras ›</a></div>`;
+  setTimeout(trazerEventosDaAgenda, 0);
   if (ui.aba === 'eventos') return telaEventos(abas);
   const filters = Object.entries(TYPES).map(([k, v]) => `<button class="${ui.hidden.has(k) ? '' : 'on'}" style="--c:${v[1]}" data-a="flt" data-v="${k}" aria-pressed="${!ui.hidden.has(k)}"><span class="ck">${ui.hidden.has(k) ? '' : icon('check', 12, 'stroke-width="3"')}</span>${esc(v[0])}</button>`).join('');
   const mobChips = Object.entries(TYPES).map(([k, v]) => ({ v: k, label: v[0].replace(' do To Do', 's'), color: v[1], on: !ui.hidden.has(k) }));
@@ -383,7 +385,13 @@ export function openEvent(id, date, time) {
         d.time = v;
         if (v) { d.end = fromMin(Math.min(toMin(v) + Math.max(dur, 15), 1439)); const el = document.getElementById('e-end'); if (el) el.value = d.end; }
       },
-      type: (x) => { d.type = x.v; renderSheet(); },
+      type: (x) => {
+        // Evento vai para a lista de eventos (com o relatório: ticket, pessoas, valor, nota) e aparece no calendário
+        if (x.v === 'evento') { closeSheet();
+          if (ex) { update((s2) => { const a = s2.agenda.find((e) => e.id === id); if (a) a.type = 'evento'; }); trazerEventosDaAgenda(); abrirFesta(id); return; }
+          abrirFesta(null, { nome: (document.getElementById('e-title')?.value ?? d.title).trim(), data: d.date, hora: d.time, fim: d.end, loja: d.loja || LOJAS[0], obs: d.notes }); return; }
+        d.type = x.v; renderSheet();
+      },
       loja: (x) => { d.loja = x.v; renderSheet(); },
       cancel: () => closeSheet(),
       del: () => { if (!confirm('Excluir este evento da agenda?')) return; update((s2) => { s2.agenda = s2.agenda.filter((e) => e.id !== id); }); closeSheet(); toast('Evento excluído'); },
@@ -436,9 +444,8 @@ function telaEventos(abas) {
       ${abas}
       ${mesNav(mk, 'evPrev', 'evNext')}
       ${resumo([['Eventos', lista.length], ['Pessoas', lista.reduce((a, e) => a + (Number(e.pessoas) || 0), 0)], ['Valor total', brl(lista.reduce((a, e) => a + (Number(e.valor) || 0), 0)), (() => { const c = lista.filter((e) => Number(e.pessoas) && Number(e.valor)); const p = c.reduce((a, e) => a + Number(e.pessoas), 0); return p ? 'média ' + brl(c.reduce((a, e) => a + Number(e.valor), 0) / p) + ' por pessoa/pote' : ''; })()], ['Notas pendentes', pend.length, pend.length ? 'para emitir' : 'tudo emitido', pend.length ? 'var(--red)' : 'var(--green)']])}
-      <section class="card"><div class="card-h"><span class="t">Eventos de ${monthName(mk).toLowerCase()}</span><button class="btn primary" data-a="evNovo">${icon('plus', 15)} Novo evento</button></div>
-        <div class="tlist">${lista.map(linha).join('') || '<div class="empty">Nenhum evento neste mês. Clique em “Novo evento”.</div>'}</div>
-        <div class="tiny mt8">Os eventos aparecem também no calendário. Clique em “Nota pendente” quando emitir a nota.</div></section>`,
+      ${tabelaEventos(lista, t, 'Eventos de ' + monthName(mk).toLowerCase())}
+      <div class="tiny mt8">Os eventos aparecem também no calendário, e o que você marcar como Evento no calendário aparece aqui. Toque numa linha para abrir o relatório.</div>`,
     on: {
       aba: (d) => { ui.aba = d.v; refresh(); },
       evPrev: () => { ui.evMes = addMonths(ui.evMes, -1); refresh(); },
@@ -446,7 +453,8 @@ function telaEventos(abas) {
       evNovo: () => abrirFesta(null),
       evAbrir: (d) => abrirFesta(d.id),
       evVerAnexo: (d) => { const e = (get().eventos || []).find((x) => x.id === d.id); if (e && e.anexo) verAnexo(e.anexo); },
-      evNota: (d) => { let on; update((st) => { const e = st.eventos.find((x) => x.id === d.id); e.notaEmitida = !e.notaEmitida; on = e.notaEmitida; }); toast(on ? 'Nota marcada como emitida' : 'Nota marcada como pendente'); },
+      evNota: (d) => marcarEvento(d.id, 'notaEmitida'),
+      evTicket: (d) => marcarEvento(d.id, 'anexoTicket'),
       menu: (alvo) => {
         const row = alvo.closest('[data-a="evAbrir"]'); if (!row) return null;
         const id = row.dataset.id; const e = (get().eventos || []).find((x) => x.id === id); if (!e) return null;
@@ -487,7 +495,7 @@ export function abrirFesta(id, preset = {}) {
       <div class="ev-pp" id="f-pp" aria-live="polite">${ppTxt()}</div>
       <div class="field"><span class="lbl">Loja</span>${lojaEscolha(LOJAS, d.loja)}</div>
       <div class="field"><span class="lbl">Uber</span>${uberBotoes(d)}</div>
-      <div class="field nota-box"><label class="nota-ck"><input type="checkbox" data-ch="nota" ${d.notaEmitida ? 'checked' : ''}> <b>Nota emitida</b></label>
+      <div class="field nota-box"><div class="nota-cks"><label class="nota-ck"><input type="checkbox" data-ch="nota" ${d.notaEmitida ? 'checked' : ''}> <b>Nota emitida</b></label><label class="nota-ck"><input type="checkbox" data-ch="tkAnexo" ${d.anexoTicket ? 'checked' : ''}> <b>Anexado no ticket</b></label></div>
         <div class="anexo">${d.anexo ? `<button type="button" class="pill" data-a="verAnexo">${icon('doc', 13)} ${esc(d.anexo.original)} · ${tamanhoTxt(d.anexo.tamanho)}</button><button type="button" class="pill" data-a="tirarAnexo">Remover anexo</button>`
           : st.enviando ? '<span class="small">Enviando o anexo…</span>' : `<label class="btn anexo-btn">${icon('plus', 14)} Anexar a nota (PDF ou foto)<input type="file" accept=".pdf,image/*,.xml" data-ch="arquivo" hidden></label>`}</div></div>
       <div class="field"><label for="f-ob">Observações</label><input id="f-ob" data-in="obs" value="${esc(d.obs)}" placeholder="Cardápio, decoração, contato…"></div>
@@ -501,6 +509,7 @@ export function abrirFesta(id, preset = {}) {
       loja: (x) => { d.loja = x.v; renderSheet(); },
       uber: (x) => { d[x.k] = !d[x.k]; renderSheet(); },
       nota: (v, ds, el) => { d.notaEmitida = el.checked; },
+      tkAnexo: (v, ds, el) => { d.anexoTicket = el.checked; },
       arquivo: async (v, ds, el) => {
         const f = el.files && el.files[0]; if (!f) return;
         st.enviando = true; renderSheet();
