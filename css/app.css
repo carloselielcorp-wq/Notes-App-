@@ -1762,25 +1762,59 @@ body.janela-propria.j-max .jb { display: none; }
 .oc-tb th:nth-child(1) { width: 27%; } .oc-tb th:nth-child(2) { width: 15%; } .oc-tb th:nth-child(3) { width: 11%; }
 .oc-tb th:nth-child(4) { width: 13%; } .oc-tb th:nth-child(5) { width: 14%; } .oc-tb th:nth-child(6) { width: 20%; }
 
-/* Tabela de OCs/requisições em formato planilha (modelo 5) */
-.oc-print.pl { padding: 12px; border-radius: 6px; border: 1px solid #C9C9C9; }
-.pl-h { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 12px; margin-bottom: 10px; }
-.pl-h b { font-size: 16px; color: #111; } .pl-h span { font-size: 13px; color: #444; }
-.pl-w { overflow-x: auto; margin-bottom: 12px; }
-.pl-tb { width: 100%; border-collapse: collapse; font-size: 13px; color: #111; background: #fff; }
-.pl-tb th, .pl-tb td { border: 1px solid #BFBFBF; padding: 6px 7px; text-align: left; white-space: nowrap; }
-.pl-tb .pl-f { white-space: normal; width: 99%; }
-.pl-tb tr.pl-g th { white-space: normal; padding-top: 9px; }
-@media (max-width: 480px) { .oc-print.pl { padding: 8px; } .pl-tb { font-size: 12px; } .pl-tb th, .pl-tb td { padding: 5px 5px; } }
-.pl-tb th { background: #EFEFEF; font-weight: 700; color: #222; }
-.pl-tb tr.pl-g th { background: #fff; font-size: 13.5px; font-weight: 800; color: #111; }
-.pl-tb tr.pl-sg th { background: #E8F0FB; color: #0C447C; font-size: 12.5px; font-weight: 800; padding-left: 10px; }
-.pl-tb .pl-i { width: 22px; text-align: center; background: #F5F5F5; color: #777; font-size: 11.5px; }
-.pl-st { font-weight: 700; }
-.pl-st.pl-ok { color: #137A3F; } .pl-st.pl-ag { color: #A86A00; } .pl-st.pl-no { color: #C21C43; }
 
 /* Menu: só nome e cargo (sem link para o perfil) */
 .sb-perfil-id { display: flex; flex-direction: column; gap: 2px; padding: 6px 8px; line-height: 1.25; min-width: 0; }
 .sb-perfil-id b { font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sb-perfil-id small { font-size: 12px; font-weight: 500; color: var(--side-sec, var(--dim)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 a.lnk-card { display: block; color: inherit; text-decoration: none; }
+
+/* Códigos de itens salvos (OCs, requisições e notas) */
+.cat-p { margin: 6px 0 10px; padding: 10px; border-radius: 10px; background: var(--card2, rgba(127,127,127,.08)); border: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
+.cat-l { max-height: 280px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
+.cat-r { display: flex; align-items: center; gap: 4px; }
+.cat-r[hidden] { display: none; }
+.cat-b { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 8px; background: none; border: 0; color: inherit; text-align: left; font: inherit; cursor: pointer; }
+.cat-b:hover { background: rgba(127,127,127,.12); }
+.cat-b .grow { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cat-c { min-width: 64px; font-variant-numeric: tabular-nums; color: var(--accent, #4F8BF0); }
+
+/* Planilha de OCs/requisições para print (cara de Excel) */
+.oc-print.pl { padding: 0; border-radius: 4px; border: 1px solid #B7B7B7; background: #fff; overflow: hidden; }
+.pl-h { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 12px; padding: 9px 12px; background: #217346; color: #fff; }
+.pl-h b { font-size: 15.5px; color: #fff; } .pl-h span { font-size: 12.5px; color: #E2EFDA; }
+.pl-w { overflow-x: auto; }
+.pl-tb { width: 100%; border-collapse: collapse; font-size: 13px; color: #111; background: #fff; }
+.pl-tb th, .pl-tb td { border: 1px solid #D4D4D4; padding: 6px 8px; text-align: left; white-space: nowrap; font-weight: 400; }
+.pl-tb .pl-f { white-space: normal; width: 99%; }
+.pl-tb tr.pl-abc th { background: #F3F3F3; color: #666; font-size: 11px; text-align: center; padding: 2px 4px; border-color: #C8C8C8; }
+.pl-tb .pl-i { width: 26px; text-align: center; background: #F3F3F3; color: #666; font-size: 11px; padding: 6px 3px; border-color: #C8C8C8; }
+.pl-tb tr.pl-cab th:not(.pl-i) { background: #E2EFDA; color: #0B3D1E; font-weight: 800; border-bottom: 2px solid #8DB97A; }
+.pl-tb tr.pl-g td { background: #DDEBF7; color: #0C2D57; font-weight: 800; white-space: normal; }
+.pl-tb tr.pl-sg td { background: #F2F2F2; color: #333; font-weight: 700; font-size: 12.5px; padding-left: 14px; }
+.pl-st { font-weight: 700 !important; }
+.pl-st.pl-ok { color: #137A3F; } .pl-st.pl-ag { color: #9C6500; background: #FFF2CC; } .pl-st.pl-no { color: #C00000; background: #FFE1E1; }
+.pl-st.pl-ok { background: #E2F0D9; }
+.oc-print.pl .oc-print-p { padding: 6px 10px 8px; margin: 0; background: #fff; }
+@media (max-width: 480px) { .pl-tb { font-size: 12px; } .pl-tb th, .pl-tb td { padding: 5px 5px; } .pl-tb .pl-i { width: 20px; } }
+.oc-topo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 4px 0 10px; }
+.oc-topo .oc-agr { margin: 0; }
+.pl-tb tr.pl-row { cursor: pointer; }
+.pl-tb tr.pl-row:hover td { background: #EAF3FF; }
+.pl-tb tr.pl-row td.pl-st { background-clip: padding-box; }
+.pl-tb .pl-v { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pl-tb .pl-tp { font-size: 10.5px; font-weight: 800; color: #555; }
+.pl-tb .pl-its { display: block; font-size: 11px; color: #666; margin-top: 2px; }
+.pl-tb tr.pl-tot td { background: #F3F3F3; font-weight: 800; border-top: 2px solid #999; }
+.pl-tb .pl-vazio { color: #777; white-space: normal; padding: 14px 8px; }
+.pl-tb tr.pl-sg svg { vertical-align: -1px; }
+@media (max-width: 480px) {
+  .pl-tb { font-size: 11px; }
+  .pl-tb th, .pl-tb td { padding: 4px 4px; }
+  .pl-tb .pl-i { width: 16px; padding: 4px 2px; font-size: 10px; }
+  .pl-tb .pl-tp { display: block; font-size: 9.5px; }
+  .pl-tb .pl-its { font-size: 10px; }
+  .pl-tb tr.pl-cab th:not(.pl-i) { white-space: normal; }
+  .pl-st { white-space: normal !important; }
+  .pl-h b { font-size: 14px; }
+}
