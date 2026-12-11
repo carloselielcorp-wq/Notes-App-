@@ -1947,3 +1947,14 @@ a.lnk-card { display: block; color: inherit; text-decoration: none; }
 .sug-i:hover, .sug-i:focus { background: rgba(79,139,240,.15); outline: none; }
 .sug-i b { flex: 0 0 auto; min-width: 42px; font-weight: 700; color: #4F8BF0; font-variant-numeric: tabular-nums; }
 .sug-i span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dim); }
+/* tabela de OCs mais discreta no computador */
+.ocx-clip { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; margin-left: 4px; padding: 0; vertical-align: middle; border: 0; border-radius: 5px; background: #E6F4EC; color: #1E8E4E; cursor: pointer; }
+.ocx-clip:hover { background: #CFEBDB; }
+.ocx-t { font-size: 12.5px; min-width: 600px; }
+.ocx-t th { font-size: 10.5px; padding: 7px 10px; }
+.ocx-t td { padding: 7px 10px; }
+.ocx-t tfoot td { padding: 7px 10px; }
+.ocx-t .ocx-f { font-weight: 600; }
+.ocx-t small { font-size: 11px; margin-top: 2px; }
+.ocx-lj { font-size: 14.5px; }
+.ocx-st { font-size: 11px; padding: 2px 8px; font-weight: 700; }
