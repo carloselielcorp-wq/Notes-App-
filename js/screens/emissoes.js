@@ -116,17 +116,22 @@ const porNome = (v) => { const k = normT(v); return k ? catalogo().find((e) => n
 const ordCat = (a, b) => (b.usos || 0) - (a.usos || 0) || (b.ult || '').localeCompare(a.ult || '') || (a.item || '').localeCompare(b.item || '');
 // busca no catálogo: cada palavra digitada precisa aparecer no código ou no nome (sem acento)
 const qCache = new WeakMap(); // texto de busca de cada código (fora dos dados salvos)
+// ordem: código igual > nome começa com o que foi digitado > alguma palavra começa assim > contém; depois os mais usados
 function buscarCods(q, max = 60) {
   const ps = semAcento(q).split(/\s+/).filter(Boolean);
   const c = catOrdenado();
-  const out = [];
-  for (let i = 0; i < c.length && out.length < max; i++) {
+  if (!ps.length) return c.map((_, i) => i).sort((a, b) => ordCat(c[a], c[b])).slice(0, max);
+  const achados = [];
+  for (let i = 0; i < c.length; i++) {
     const e = c[i];
-    let q = qCache.get(e); if (q === undefined) { q = semAcento(e.cod + " " + e.item); qCache.set(e, q); }
-    if (!ps.length || ps.every((p) => q.includes(p))) out.push(i);
+    let t = qCache.get(e); if (t === undefined) { const nm = semAcento(e.item); t = { all: semAcento(e.cod) + ' ' + nm, nm, cod: semAcento(e.cod) }; qCache.set(e, t); }
+    if (!ps.every((p) => t.all.includes(p))) continue;
+    const p0 = ps[0];
+    const nota = t.cod === p0 ? 0 : t.cod.startsWith(p0) ? 1 : t.nm.startsWith(p0) ? 2 : (' ' + t.nm).includes(' ' + p0) ? 3 : 4;
+    achados.push([nota, i]);
   }
-  if (!ps.length) out.sort((a, b) => ordCat(c[a], c[b]));
-  return out;
+  achados.sort((a, b) => a[0] - b[0] || (c[b[1]].usos || 0) - (c[a[1]].usos || 0) || a[1] - b[1]);
+  return achados.slice(0, max).map((a) => a[1]);
 }
 // listas de sugestão para os campos Código e Item (mudam conforme o que é digitado)
 const optsCod = (ids) => { const c = catOrdenado(); return ids.map((i) => c[i]).filter((e) => e.cod).map((e) => `<option value="${esc(e.cod)}">${esc(e.item)}</option>`).join(''); };
@@ -136,11 +141,11 @@ const sugerir = (lista, v) => { const el = document.getElementById(lista); if (!
 // sugestões discretas embaixo do campo (código · nome); tocar escolhe e preenche os dois
 function mostrarSug(i, q) {
   const box = document.querySelector(`#sheet [data-sug="${i}"]`); if (!box) return;
-  const ids = String(q || '').trim() ? buscarCods(q, 6) : [];
+  const ids = String(q || '').trim() ? buscarCods(q, 300) : [];
   const c = catOrdenado();
   const exato = ids.length === 1 && (normT(c[ids[0]].cod) === normT(q) || normT(c[ids[0]].item) === normT(q));
   if (!ids.length || exato) { box.hidden = true; box.innerHTML = ''; return; }
-  box.innerHTML = ids.map((k) => `<button type="button" class="sug-i" data-a="sugPick" data-i="${i}" data-k="${k}"><b>${esc(c[k].cod || '—')}</b><span>${esc(c[k].item || '')}</span></button>`).join('');
+  box.innerHTML = (ids.length > 6 ? `<div class="sug-n">${ids.length >= 300 ? '300+' : ids.length} itens · role para ver todos</div>` : '') + ids.map((k) => `<button type="button" class="sug-i" data-a="sugPick" data-i="${i}" data-k="${k}"><b>${esc(c[k].cod || '—')}</b><span>${esc(c[k].item || '')}</span></button>`).join('');
   box.hidden = false;
 }
 document.addEventListener('focusout', () => setTimeout(() => { const a = document.activeElement; if (!a || !a.closest('.sug-w')) document.querySelectorAll('#sheet .sug').forEach((b) => { b.hidden = true; }); }, 180));

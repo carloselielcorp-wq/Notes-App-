@@ -1994,3 +1994,5 @@ a.lnk-card { display: block; color: inherit; text-decoration: none; }
 .prc-tudo { align-self: flex-start; color: #D946EF; }
 @media (max-width: 700px) { .prc-grid { grid-template-columns: repeat(7, 82%); } }
 [data-theme="light"] .prc-nv.n-alta { color: #C7282E; } [data-theme="light"] .prc-nv.n-media { color: #A26A00; } [data-theme="light"] .prc-nv.n-baixa { color: #2B63C9; }
+.sug { max-height: 196px; overflow-y: auto; overscroll-behavior: contain; }
+.sug-n { position: sticky; top: -3px; z-index: 1; margin: -3px -3px 2px; padding: 4px 11px; font-size: 10.5px; font-weight: 600; color: var(--dim); background: var(--card, #1E1F24); border-bottom: 1px solid var(--line); }
