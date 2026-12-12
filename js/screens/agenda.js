@@ -12,6 +12,7 @@ import { tabelaEventos, marcarEvento, trazerEventosDaAgenda } from '../eventos-t
 export const TYPES = {
   reuniao: ['Reunião', '#2F6BFF'],
   evento: ['Evento', '#8B5CF6'],
+  promocao: ['Promoção', '#22A06B'],
   compromisso: ['Compromisso', '#F59E0B'],
   visita: ['Visita', '#14B8A6'],
   extra: ['Extra', '#0EA5A4'],
@@ -48,7 +49,7 @@ export function eventsBetween(a, b) {
 
 // Confirmar que aconteceu: compromissos (por dia, para os de vários dias) e tarefas com horário
 // eventos e promoções são só informação (sem check); compromissos, reuniões, visitas e tarefas com horário têm
-export const podeConfirmar = (e) => e.src === 'todo' || (e.src === 'agenda' && e.type !== 'evento' && !/promo/.test(norm(e.title || '')));
+export const podeConfirmar = (e) => e.src === 'todo' || (e.src === 'agenda' && e.type !== 'evento' && e.type !== 'promocao' && !/promo/.test(norm(e.title || '')));
 export function confirmarAconteceu(src, id, d) {
   let feito = false;
   if (src === 'todo') { const x = get().todos.find((y) => y.id === id); if (x) { feito = !x.done; toggleTodo(id); } }
@@ -62,6 +63,10 @@ export function confirmarAconteceu(src, id, d) {
 export const ckEvento = (e) => (podeConfirmar(e) ? `<button class="ev-ck ${e.done ? 'on' : ''} ${!e.done && e.date < today() ? 'pend' : ''}" data-a="evOk" data-id="${e.id}" data-src="${e.src}" data-d="${e.date}" aria-pressed="${!!e.done}" aria-label="${e.done ? 'Desmarcar: não aconteceu' : 'Confirmar que aconteceu'}" title="${e.done ? 'Aconteceu ✓ (clique para desmarcar)' : 'Confirmar que aconteceu'}">${e.done ? icon('check', 12, 'stroke-width="3"') : ''}</button>` : '<span class="ev-ck-vazio"></span>');
 
 const visible = (list) => list.filter((e) => !ui.hidden.has(e.type));
+// marcar/desmarcar todos os calendários (tipos) de uma vez
+const todosOn = () => ui.hidden.size === 0;
+const btnTodos = () => `<button class="lnk tiny flt-todos" data-a="fltTodos">${todosOn() ? 'Desmarcar todos' : 'Marcar todos'}</button>`;
+const alternarTodos = () => { if (todosOn()) Object.keys(TYPES).forEach((k) => ui.hidden.add(k)); else ui.hidden.clear(); };
 
 // Distribui eventos que se sobrepõem lado a lado.
 function layout(list) {
@@ -198,7 +203,7 @@ export function render() {
         <aside class="ag-side">
           <button class="btn primary create" data-a="new">${icon('plus', 18)} Criar evento</button>
           ${mini()}
-          <div class="side-t">Calendários</div>
+          <div class="side-t flt-cab">Calendários${btnTodos()}</div>
           <div class="flt">${filters}</div>
         </aside>
         <section>
@@ -208,7 +213,7 @@ export function render() {
             <span class="ttl">${esc(title())}</span>
             <div class="seg" role="group">${[['day', 'Dia'], ['week', 'Semana'], ['month', 'Mês']].map(([v, l]) => `<button class="${ui.view === v ? 'on' : ''}" data-a="view" data-v="${v}" aria-pressed="${ui.view === v}">${l}</button>`).join('')}</div>
           </div>
-          <div class="ag-mob mb8" style="overflow-x:auto">${chips(mobChips, 'flt')}</div>
+          <div class="ag-mob mb8 flt-mob" style="overflow-x:auto">${btnTodos()}${chips(mobChips, 'flt')}</div>
           ${body}
         </section>
       </div>
@@ -228,6 +233,7 @@ export function render() {
       verDia: () => { ui.view = 'day'; refresh(); setTimeout(scrollToWork, 0); },
       aba: (d) => { ui.aba = d.v; refresh(); },
       flt: (d) => { if (ui.hidden.has(d.v)) ui.hidden.delete(d.v); else ui.hidden.add(d.v); refresh(); },
+      fltTodos: () => { alternarTodos(); refresh(); },
       slot: (d, el, e) => {
         const y = e.clientY - el.getBoundingClientRect().top;
         const m = Math.max(H0 * 60, Math.min(23 * 60, H0 * 60 + Math.floor((y / HH) * 2) * 30));
@@ -326,10 +332,10 @@ function ioDiaView() {
 }
 function calendariosCelular() {
   openSheet(() => ({
-    html: `<div class="sheet-t">Calendários</div>
+    html: `<div class="sheet-t flt-cab">Calendários${btnTodos()}</div>
       <div class="io-cals">${Object.entries(TYPES).map(([k, v]) => `<button class="io-cal" data-a="flt" data-v="${k}" aria-pressed="${!ui.hidden.has(k)}"><span class="io-ck" style="--c:${v[1]}">${ui.hidden.has(k) ? '' : icon('check', 13, 'stroke-width="3"')}</span><span class="grow">${esc(v[0])}</span></button>`).join('')}</div>
       <div class="actions"><button class="btn primary" data-a="ok">Pronto</button></div>`,
-    on: { flt: (d) => { if (ui.hidden.has(d.v)) ui.hidden.delete(d.v); else ui.hidden.add(d.v); renderSheet(); refresh(); }, ok: () => closeSheet() }
+    on: { flt: (d) => { if (ui.hidden.has(d.v)) ui.hidden.delete(d.v); else ui.hidden.add(d.v); renderSheet(); refresh(); }, fltTodos: () => { alternarTodos(); renderSheet(); refresh(); }, ok: () => closeSheet() }
   }));
 }
 function agendaCelular(out, abas) {
@@ -374,7 +380,7 @@ export function openEvent(id, date, time) {
         <input id="e-end" type="time" data-in="end" value="${esc(d.end)}" aria-label="Fim">
       </div></div>
       <div class="frow"><span class="fi">${icon('cal', 20)}</span><div class="ftime"><span class="small">Até</span><input id="e-ate" type="date" data-in="ate" value="${esc(d.ate || '')}" min="${d.date}" aria-label="Até (para evento de vários dias)"><span class="tiny">opcional · para evento de vários dias</span></div></div>
-      <div class="frow"><span class="fi">${icon('tag', 20)}</span>${chips(['reuniao', 'evento', 'compromisso', 'visita'].map((k) => ({ v: k, label: TYPES[k][0], color: TYPES[k][1], on: d.type === k })), 'type')}</div>
+      <div class="frow"><span class="fi">${icon('tag', 20)}</span>${chips(['reuniao', 'evento', 'promocao', 'compromisso', 'visita'].map((k) => ({ v: k, label: TYPES[k][0], color: TYPES[k][1], on: d.type === k })), 'type')}</div>
       <div class="frow"><span class="fi">${icon('pin', 20)}</span>${chips([{ v: '', label: 'Sem loja', on: !d.loja }].concat(LOJAS.map((l) => ({ v: l, label: l, on: d.loja === l }))), 'loja')}</div>
       <div class="frow top-al"><span class="fi">${icon('text', 20)}</span><textarea id="e-notes" data-in="notes" placeholder="Adicionar descrição">${esc(d.notes)}</textarea></div>
       <div class="actions">${ex ? '<button class="btn danger" data-a="del" style="margin-right:auto">Excluir</button>' : ''}<button class="btn" data-a="cancel">Cancelar</button><button class="btn primary" data-a="save">Salvar</button></div>`,
@@ -502,7 +508,7 @@ export function abrirFesta(id, preset = {}) {
       <div class="field"><span class="lbl">Extras deste evento</span>
         ${ex ? (() => { const xs = (get().extras || []).filter((x) => x.status !== 'descartado' && (x.eventoId === id || diasDe(x).some((y) => y.eventoId === id))); return `${xs.length ? `<div class="tlist">${xs.map((x) => { const dd = diasDe(x).find((y) => y.eventoId === id) || diasDe(x).find((y) => y.data === d.data) || diasDe(x)[0] || {}; return `<button type="button" class="tl tl-link" data-a="exAbr" data-id="${x.id}" style="width:100%"><span class="ex-av">${esc(x.nome.charAt(0).toUpperCase())}</span><span class="tl-t">${esc(x.nome)}<span class="tl-m">${esc([dd.inicio ? dd.inicio + '–' + (dd.fim || '?') : '', dd.intervalo ? dd.intervalo + ' min de intervalo' : ''].filter(Boolean).join(' · '))}</span></span>${pagoBtn(x).replace('<button', '<span').replace('</button>', '</span>')}</button>`; }).join('')}</div>` : '<div class="tiny mb8">Nenhum extra ainda.</div>'}
           <button type="button" class="btn mt8" data-a="exEv">${icon('plus', 14)} Extra para este evento</button>`; })() : '<div class="tiny">Salve o evento para programar os extras dele (ou faça isso depois, na aba Extras).</div>'}</div>
-      <div class="actions">${ex ? '<button class="btn danger" data-a="del">Excluir</button>' : ''}<span class="grow"></span><button class="btn" data-a="cancelar">Cancelar</button><button class="btn primary" data-a="save">Salvar</button></div>`,
+      <div class="actions">${ex ? '<button class="btn danger" data-a="del">Excluir</button>' : ''}<button class="btn" data-a="virarPromo" title="Tira da lista de eventos e deixa no calendário como Promoção">É promoção</button><span class="grow"></span><button class="btn" data-a="cancelar">Cancelar</button><button class="btn primary" data-a="save">Salvar</button></div>`,
     on: {
       ticket: (v) => { d.ticket = v; }, data: (v) => { d.data = v; }, nome: (v) => { d.nome = v; }, responsavel: (v) => { d.responsavel = v; },
       pessoas: (v) => { d.pessoas = v; atualizarPP(); }, valor: (v) => { st.valorTxt = v; d.valor = lerValor(v); atualizarPP(); }, hora: (v) => { d.hora = v; }, fim: (v) => { d.fim = v; }, obs: (v) => { d.obs = v; },
@@ -523,6 +529,14 @@ export function abrirFesta(id, preset = {}) {
       tirarAnexo: () => { if (d.anexo && d.anexo !== anexoOriginal) removerArquivo(d.anexo); d.anexo = null; renderSheet(); },
       cancelar: () => { if (d.anexo && d.anexo !== anexoOriginal) removerArquivo(d.anexo); closeSheet(); },
       del: () => { closeSheet(); excluirFesta(id); },
+      virarPromo: () => {
+        // vira um item do calendário na categoria Promoção (sai da lista de eventos e das notas de eventos)
+        if (!String(d.nome || '').trim() || !d.data) { toast('Preencha o nome e a data'); return; }
+        if (d.anexo && d.anexo !== anexoOriginal) removerArquivo(d.anexo);
+        const nova = { id: ex ? id : uid(), title: d.nome.trim(), date: d.data, time: d.hora || '', end: d.hora ? d.fim || '' : '', type: 'promocao', loja: d.loja || '', notes: d.obs || '', createdAt: (ex && ex.criado) || today() };
+        update((s2) => { if (ex) s2.eventos = (s2.eventos || []).filter((e) => e.id !== id); s2.agenda.push(nova); });
+        closeSheet(); toast('Agora é Promoção no calendário · ' + nova.title);
+      },
       save: () => {
         if (!String(d.nome || '').trim() || !d.data) { toast('Preencha o nome e a data do evento'); return; }
         if (anexoOriginal && d.anexo !== anexoOriginal) removerArquivo(anexoOriginal);

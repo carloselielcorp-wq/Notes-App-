@@ -2097,3 +2097,7 @@ body.prd-arrastando, body.prd-arrastando * { cursor: grabbing !important; }
 @media (pointer: fine) { .prd-g { display: none; } .prd-it { padding-left: 4px; } }
 .prc .prc-tudo { font-size: 10.5px; text-decoration: none; color: var(--dim); }
 .prc .prc-tudo:hover { color: #4F8BF0; }
+.flt-cab { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.flt-todos { font-size: 11px; font-weight: 600; text-transform: none; letter-spacing: 0; color: #4F8BF0; text-decoration: none; }
+.flt-mob { display: flex; align-items: center; gap: 8px; }
+.flt-mob .flt-todos { flex-shrink: 0; }

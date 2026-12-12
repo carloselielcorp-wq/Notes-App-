@@ -59,7 +59,9 @@ export function marcarEvento(id, campo) {
 // eventos criados no calendário como "Evento" passam para a lista de eventos (aparecem nos dois lugares)
 export function trazerEventosDaAgenda() {
   if (!(get().agenda || []).some((e) => e.type === 'evento')) return;
+  const ehPromo = (e) => /promo/i.test(String(e.title || '').normalize('NFD').replace(/[\u0300-\u036f]/g, ''));
   update((s) => {
+    (s.agenda || []).forEach((e) => { if (e.type === 'evento' && ehPromo(e)) e.type = 'promocao'; });
     const ag = (s.agenda || []).filter((e) => e.type === 'evento');
     s.eventos = s.eventos || [];
     ag.forEach((e) => s.eventos.push({ id: e.id, ticket: '', nome: e.title || 'Evento', data: e.date, hora: e.time || '', fim: e.end || '', loja: e.loja || '', responsavel: '', pessoas: '', valor: 0, notaEmitida: false, anexoTicket: false, anexo: null, uberIda: false, uberVolta: false, obs: e.notes || '', criado: e.createdAt || e.date }));
