@@ -1,7 +1,7 @@
 // Prioridades dos dias: para cada dia da semana, a lista do que deve ser feito (só texto)
 // e o tema do dia (ex.: segunda = dia de contagem, terça = dia de manutenção).
 import { get, update } from '../store.js';
-import { header, icon, comDesfazer, toast } from '../ui.js';
+import { header, icon, comDesfazer, toast, refresh } from '../ui.js';
 import { today, dow, esc, uid, norm } from '../util.js';
 import { classify, nextColor } from '../ai.js';
 
@@ -29,6 +29,71 @@ function mexer(i, fn) {
 const NIV = { alta: ['Alta', 0], media: ['Média', 1], baixa: ['Baixa', 2] };
 const nivel = (x) => (NIV[x.nv] ? x.nv : 'media');
 const PROX = { alta: 'media', media: 'baixa', baixa: 'alta' };
+
+// ---------- Aba "Ordem": uma lista só, na ordem do que fazer primeiro (arrastar para reordenar) ----------
+let aba = 'ordem';
+const ordem = () => get().prioOrdem || [];
+function telaOrdem() {
+  const xs = ordem(), feitos = xs.filter((x) => x.ok).length;
+  return `<section class="pro">
+    <div class="pro-h"><b>Ordem de prioridade</b><span class="small">${xs.length ? xs.length - feitos + ' a fazer' + (feitos ? ' · ' + feitos + ' feito' + (feitos > 1 ? 's' : '') : '') : ''}</span><span class="grow"></span>${feitos ? '<button class="lnk tiny" data-a="oLimpar">Tirar os feitos</button>' : ''}</div>
+    <div class="pro-l" id="pro-l">${xs.map((x, k) => `<div class="pro-it ${x.ok ? 'ok' : ''}" data-id="${x.id}">
+      <span class="pro-g" title="Segure e arraste para mudar a ordem" aria-hidden="true">${icon('grip', 14)}</span>
+      <span class="pro-n">${k + 1}</span>
+      <button class="pro-ck" data-a="oOk" data-id="${x.id}" aria-label="${x.ok ? 'Desmarcar' : 'Marcar como feito'}">${x.ok ? icon('check', 11) : ''}</button>
+      <input class="pro-t" value="${esc(x.t)}" data-ch="oTxt" data-id="${x.id}" maxlength="160" autocomplete="off" aria-label="Prioridade ${k + 1}">
+      <button class="ibtn pr-b" data-a="oTirar" data-id="${x.id}" title="Tirar" aria-label="Tirar">${icon('x', 12)}</button></div>`).join('')
+      || '<div class="prc-vz">Nada na lista ainda. Escreva abaixo o que precisa ser feito.</div>'}</div>
+    <label class="prc-add">${icon('plus', 14)}<input data-enter="oAdd" placeholder="Adicionar (entra no fim da lista)" maxlength="160" autocomplete="off" aria-label="Nova prioridade"></label>
+    <div class="tiny mt8">Segure pelos pontinhos (ou pela linha) e arraste para cima ou para baixo. O 1 é o mais importante.</div></section>`;
+}
+const ordemOn = {
+  oAdd: (v) => { const t = String(v || '').trim(); if (!t) return; update((s) => { s.prioOrdem = [...(s.prioOrdem || []), { id: uid(), t }]; }); setTimeout(() => document.querySelector('.pro .prc-add input')?.focus(), 80); },
+  oTxt: (v, d) => { const t = String(v).trim(); update((s) => { s.prioOrdem = (s.prioOrdem || []).map((x) => (x.id === d.id ? { ...x, t } : x)).filter((x) => x.t); }); },
+  oOk: (d) => update((s) => { s.prioOrdem = (s.prioOrdem || []).map((x) => (x.id === d.id ? { ...x, ok: !x.ok } : x)); }),
+  oTirar: (d) => comDesfazer('prio-o:' + d.id, `.pro-it[data-id="${d.id}"]`, 'excluir', () => update((s) => { s.prioOrdem = (s.prioOrdem || []).filter((x) => x.id !== d.id); }), 'Tirado da lista'),
+  oLimpar: () => update((s) => { s.prioOrdem = (s.prioOrdem || []).filter((x) => !x.ok); })
+};
+// arrastar: segura a linha (fora do texto e dos botões) ou os pontinhos, move e solta
+let arr = null;
+document.addEventListener('pointerdown', (e) => {
+  const it = e.target.closest('.pro-it'); if (!it || e.button > 0) return;
+  const naAlca = !!e.target.closest('.pro-g');
+  if (!naAlca && (e.target.closest('button') || (e.target.closest('input') && e.pointerType !== 'mouse'))) return;
+  const l = it.parentElement;
+  arr = { it, l, y0: e.clientY, x0: e.clientX, mov: false, id: e.pointerId, naAlca };
+  if (naAlca) e.preventDefault();
+});
+document.addEventListener('pointermove', (e) => {
+  if (!arr || e.pointerId !== arr.id) return;
+  const dy = e.clientY - arr.y0;
+  if (!arr.mov) { if (Math.abs(dy) < 6 || Math.abs(dy) < Math.abs(e.clientX - arr.x0)) return; arr.mov = true; document.activeElement?.blur?.(); window.getSelection()?.removeAllRanges(); arr.it.classList.add('arrastando'); arr.l.classList.add('arrastando'); try { arr.it.setPointerCapture(e.pointerId); } catch (er) { /* ok */ } }
+  e.preventDefault();
+  arr.it.style.transform = `translateY(${dy}px)`;
+  // troca de lugar quando passa do meio do vizinho
+  const irmaos = [...arr.l.querySelectorAll('.pro-it')].filter((x) => x !== arr.it);
+  const r = arr.it.getBoundingClientRect(), meio = r.top + r.height / 2;
+  let antes = null;
+  for (const x of irmaos) { const b = x.getBoundingClientRect(); if (meio < b.top + b.height / 2) { antes = x; break; } }
+  const atual = arr.it.nextElementSibling === antes || (!antes && arr.it === arr.l.lastElementChild);
+  if (!atual) {
+    const natAntes = arr.it.offsetTop;
+    arr.l.insertBefore(arr.it, antes);
+    arr.y0 += arr.it.offsetTop - natAntes; // a linha mudou de lugar: mantém ela embaixo do dedo/mouse
+    arr.it.style.transform = `translateY(${e.clientY - arr.y0}px)`;
+    arr.l.querySelectorAll('.pro-it').forEach((x, k) => { const n = x.querySelector('.pro-n'); if (n) n.textContent = k + 1; });
+  }
+}, { passive: false });
+const soltar = () => {
+  if (!arr) return;
+  const { it, l, mov } = arr; arr = null;
+  if (!mov) return;
+  it.style.transform = ''; it.classList.remove('arrastando'); l.classList.remove('arrastando');
+  const ids = [...l.querySelectorAll('.pro-it')].map((x) => x.dataset.id);
+  update((s) => { const m = new Map((s.prioOrdem || []).map((x) => [x.id, x])); s.prioOrdem = ids.map((id) => m.get(id)).filter(Boolean); });
+};
+document.addEventListener('pointerup', soltar);
+document.addEventListener('pointercancel', soltar);
 
 export function render() {
   const hoje = dow(today());
@@ -62,10 +127,14 @@ export function render() {
     if (g && h && g.scrollWidth > g.clientWidth && !g.dataset.ok) { g.dataset.ok = 1; g.scrollLeft = h.offsetLeft - g.offsetLeft - 8; }
   }, 0);
   return {
-    html: `${header('Prioridades', 'O que é prioridade em cada dia da semana')}
+    html: `${header('Prioridades', aba === 'ordem' ? 'O que fazer primeiro, em ordem' : 'O que é prioridade em cada dia da semana')}
+      <div class="seg" role="group" aria-label="Ordem ou dias"><button class="${aba === 'ordem' ? 'on' : ''}" data-a="prAba" data-v="ordem">${icon('grip', 13)} Ordem</button><button class="${aba === 'dias' ? 'on' : ''}" data-a="prAba" data-v="dias">${icon('cal', 13)} Por dia</button></div>
+      ${aba === 'ordem' ? telaOrdem() : `
       <div class="prc-leg"><span class="prc-nv n-alta">Alta</span><span class="prc-nv n-media">Média</span><span class="prc-nv n-baixa">Baixa</span><span class="tiny">Toque no selo para mudar a prioridade</span></div>
-      <div class="prc-grid">${[0, 1, 2, 3, 4, 5, 6].map((i) => col(ds[i], i)).join('')}</div>`,
+      <div class="prc-grid">${[0, 1, 2, 3, 4, 5, 6].map((i) => col(ds[i], i)).join('')}</div>`}`,
     on: {
+      prAba: (d) => { aba = d.v; refresh(); },
+      ...ordemOn,
       add: (v, d) => {
         const t = String(v || '').trim();
         if (!t) return;
