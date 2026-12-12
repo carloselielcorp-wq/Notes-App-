@@ -30,15 +30,15 @@ export function tabelaEventos(lista, t, titulo) {
       <span class="small">${lista.length ? [lista.length + (lista.length === 1 ? ' evento' : ' eventos'), pes ? pes + ' pessoas' : '', tot ? brl(tot) : '', pend ? pend + ' sem nota' : 'notas em dia', semTk ? semTk + ' sem ticket' : ''].filter(Boolean).join(' · ') : ''}</span><span class="grow"></span>
       <button class="pill" data-a="evNovo">${icon('plus', 13)} Novo evento</button></div>
     <div class="ocx-wrap"><table class="ocx-t ocx-d">
-      <thead><tr><th>Data</th><th>Ticket</th><th>Evento</th><th>Loja</th><th class="num">Pessoas</th><th class="num">Valor</th><th class="num">Por pessoa</th><th>Nota</th><th>Ticket</th></tr></thead>
+      <thead><tr><th>Data</th><th>Ticket</th><th>Evento</th><th>CPF / CNPJ</th><th>Loja</th><th class="num">Pessoas</th><th class="num">Valor</th><th class="num">Por pessoa</th><th>Nota</th><th>Ticket</th></tr></thead>
       <tbody>${lista.map((e) => `<tr data-a="evAbrir" data-id="${e.id}" tabindex="0">
         <td class="ocx-dt">${quando(e)}</td><td class="ocx-dt">${e.ticket ? '#' + esc(e.ticket) : '<span class="ocx-nd">—</span>'}</td>
-        <td><span class="ocx-f">${esc(e.nome)}</span>${clip(e)}${doc(e)}${sub(e) ? `<small>${sub(e)}</small>` : ''}</td><td>${nd(e.loja)}</td>
+        <td><span class="ocx-f">${esc(e.nome)}</span>${clip(e)}${sub(e) ? `<small>${sub(e)}</small>` : ''}</td><td class="ocx-cnpj">${e.doc ? esc(fmtDoc(e.doc)) : '<span class="ocx-nd">—</span>'}</td><td>${nd(e.loja)}</td>
         <td class="num">${Number(e.pessoas) ? e.pessoas : '<span class="ocx-nd">—</span>'}</td><td class="num">${Number(e.valor) ? brl(e.valor) : '<span class="ocx-nd">—</span>'}</td>
         <td class="num">${Number(e.pessoas) && Number(e.valor) ? brl(e.valor / e.pessoas) : '<span class="ocx-nd">—</span>'}</td>
         <td class="ocx-sc">${nota(e)}</td><td class="ocx-sc">${tk(e)}</td></tr>`).join('')
-        || '<tr class="ocx-vazio"><td colspan="9">Nenhum evento neste mês. Toque em Novo evento.</td></tr>'}</tbody>
-      ${lista.length > 1 ? `<tfoot><tr><td colspan="4">Total</td><td class="num">${pes || ''}</td><td class="num">${brl(tot)}</td><td colspan="3"></td></tr></tfoot>` : ''}
+        || '<tr class="ocx-vazio"><td colspan="10">Nenhum evento neste mês. Toque em Novo evento.</td></tr>'}</tbody>
+      ${lista.length > 1 ? `<tfoot><tr><td colspan="5">Total</td><td class="num">${pes || ''}</td><td class="num">${brl(tot)}</td><td colspan="3"></td></tr></tfoot>` : ''}
     </table>
     <table class="ocx-t ocx-m">
       <thead><tr><th>Evento<small>Data · ticket</small></th><th class="num">Valor<small>Pessoas</small></th><th class="num">Nota<small>Ticket</small></th></tr></thead>
