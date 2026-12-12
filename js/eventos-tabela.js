@@ -5,6 +5,9 @@ import { icon, toast } from './ui.js';
 import { br, esc, dow, DOW_SHORT } from './util.js';
 
 const brl = (v) => 'R$ ' + Number(v || 0).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+// CPF (11 dígitos) ou CNPJ (14) do cliente, com a pontuação
+export const fmtDoc = (v) => { const d = String(v || '').replace(/\D/g, ''); return d.length === 11 ? d.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, '$1.$2.$3-$4') : d.length === 14 ? d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5') : String(v || '').trim(); };
+const docTxt = (e) => { const d = String(e.doc || '').replace(/\D/g, ''); return e.doc ? (d.length === 14 ? 'CNPJ ' : d.length === 11 ? 'CPF ' : '') + fmtDoc(e.doc) : ''; };
 const nd = (v) => (String(v ?? '').trim() ? esc(v) : '<span class="ocx-nd">—</span>');
 
 export function tabelaEventos(lista, t, titulo) {
@@ -21,6 +24,7 @@ export function tabelaEventos(lista, t, titulo) {
   const clip = (e) => (e.anexo ? ` <button class="ocx-clip" data-a="evVerAnexo" data-id="${e.id}" title="Ver a nota" aria-label="Ver a nota">${icon('clip', 12)}</button>` : '');
   const quando = (e) => `${DOW_SHORT[dow(e.data)]} ${br(e.data).slice(0, 5)}`;
   const sub = (e) => esc([e.hora ? e.hora + (e.fim ? '–' + e.fim : '') : '', e.responsavel ? 'resp.: ' + e.responsavel : ''].filter(Boolean).join(' · '));
+  const doc = (e) => (e.doc ? `<small class="ocx-cnpj">${esc(docTxt(e))}</small>` : '');
   return `<section class="ocx">
     <div class="ocx-h"><span class="ocx-lj">${icon('cal', 15)} ${esc(titulo)}</span>
       <span class="small">${lista.length ? [lista.length + (lista.length === 1 ? ' evento' : ' eventos'), pes ? pes + ' pessoas' : '', tot ? brl(tot) : '', pend ? pend + ' sem nota' : 'notas em dia', semTk ? semTk + ' sem ticket' : ''].filter(Boolean).join(' · ') : ''}</span><span class="grow"></span>
@@ -29,7 +33,7 @@ export function tabelaEventos(lista, t, titulo) {
       <thead><tr><th>Data</th><th>Ticket</th><th>Evento</th><th>Loja</th><th class="num">Pessoas</th><th class="num">Valor</th><th class="num">Por pessoa</th><th>Nota</th><th>Ticket</th></tr></thead>
       <tbody>${lista.map((e) => `<tr data-a="evAbrir" data-id="${e.id}" tabindex="0">
         <td class="ocx-dt">${quando(e)}</td><td class="ocx-dt">${e.ticket ? '#' + esc(e.ticket) : '<span class="ocx-nd">—</span>'}</td>
-        <td><span class="ocx-f">${esc(e.nome)}</span>${clip(e)}${sub(e) ? `<small>${sub(e)}</small>` : ''}</td><td>${nd(e.loja)}</td>
+        <td><span class="ocx-f">${esc(e.nome)}</span>${clip(e)}${doc(e)}${sub(e) ? `<small>${sub(e)}</small>` : ''}</td><td>${nd(e.loja)}</td>
         <td class="num">${Number(e.pessoas) ? e.pessoas : '<span class="ocx-nd">—</span>'}</td><td class="num">${Number(e.valor) ? brl(e.valor) : '<span class="ocx-nd">—</span>'}</td>
         <td class="num">${Number(e.pessoas) && Number(e.valor) ? brl(e.valor / e.pessoas) : '<span class="ocx-nd">—</span>'}</td>
         <td class="ocx-sc">${nota(e)}</td><td class="ocx-sc">${tk(e)}</td></tr>`).join('')
@@ -39,7 +43,7 @@ export function tabelaEventos(lista, t, titulo) {
     <table class="ocx-t ocx-m">
       <thead><tr><th>Evento<small>Data · ticket</small></th><th class="num">Valor<small>Pessoas</small></th><th class="num">Nota<small>Ticket</small></th></tr></thead>
       <tbody>${lista.map((e) => `<tr data-a="evAbrir" data-id="${e.id}">
-        <td><span class="ocx-f">${esc(e.nome)}</span>${clip(e)}<small>${quando(e)}${e.ticket ? ' · #' + esc(e.ticket) : ''}${e.loja ? ' · ' + esc(e.loja) : ''}</small></td>
+        <td><span class="ocx-f">${esc(e.nome)}</span>${clip(e)}<small>${quando(e)}${e.ticket ? ' · #' + esc(e.ticket) : ''}${e.loja ? ' · ' + esc(e.loja) : ''}</small>${doc(e)}</td>
         <td class="num">${Number(e.valor) ? brl(e.valor) : '<span class="ocx-nd">—</span>'}<small>${Number(e.pessoas) ? e.pessoas + ' pessoas' : ''}</small></td>
         <td class="num ev-sts">${nota(e)}${tk(e)}</td></tr>`).join('')
         || '<tr class="ocx-vazio"><td colspan="3">Nenhum evento neste mês. Toque em Novo evento.</td></tr>'}</tbody>

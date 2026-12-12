@@ -7,7 +7,7 @@ import { openTask } from './tasksheet.js';
 import { programarAviso } from './avisos.js';
 import { marcarAviso } from '../avisos.js';
 import { salvarAnexo, removerArquivo, verAnexo, tamanhoTxt } from '../anexos.js';
-import { tabelaEventos, marcarEvento, trazerEventosDaAgenda } from '../eventos-tabela.js';
+import { tabelaEventos, marcarEvento, trazerEventosDaAgenda, fmtDoc } from '../eventos-tabela.js';
 
 export const TYPES = {
   reuniao: ['Reunião', '#2F6BFF'],
@@ -493,7 +493,8 @@ export function abrirFesta(id, preset = {}) {
     html: `<div class="sheet-t">${ex ? 'Evento' : 'Novo evento'}</div>
       <div class="grid2"><div class="field"><label for="f-tk">Ticket</label><input id="f-tk" data-in="ticket" value="${esc(d.ticket)}" placeholder="Ex.: 10234" maxlength="30"></div>
         <div class="field"><label for="f-dt">Data</label><input id="f-dt" type="date" data-in="data" value="${esc(d.data)}"></div></div>
-      <div class="field"><label for="f-nm">Nome do evento</label><input id="f-nm" data-in="nome" value="${esc(d.nome)}" placeholder="Ex.: Aniversário da Ana" maxlength="100"></div>
+      <div class="grid2"><div class="field"><label for="f-nm">Nome do evento</label><input id="f-nm" data-in="nome" value="${esc(d.nome)}" placeholder="Ex.: Aniversário da Ana" maxlength="100"></div>
+        <div class="field"><label for="f-doc">CPF ou CNPJ do cliente</label><input id="f-doc" data-in="doc" inputmode="numeric" value="${esc(fmtDoc(d.doc))}" placeholder="000.000.000-00" maxlength="20" autocomplete="off"></div></div>
       <div class="grid2"><div class="field"><label for="f-rs">Responsável (quem vai realizar)</label><input id="f-rs" data-in="responsavel" value="${esc(d.responsavel)}" placeholder="Nome da pessoa" maxlength="60"></div>
         <div class="field"><label for="f-ps">Quantidade de pessoas</label><input id="f-ps" type="number" min="0" data-in="pessoas" value="${esc(d.pessoas)}" placeholder="Ex.: 40"></div></div>
       <div class="grid2"><div class="field"><label for="f-vl">Valor (R$)</label><input id="f-vl" inputmode="decimal" data-in="valor" value="${esc(st.valorTxt)}" placeholder="Ex.: 1.250,00"></div>
@@ -510,7 +511,7 @@ export function abrirFesta(id, preset = {}) {
           <button type="button" class="btn mt8" data-a="exEv">${icon('plus', 14)} Extra para este evento</button>`; })() : '<div class="tiny">Salve o evento para programar os extras dele (ou faça isso depois, na aba Extras).</div>'}</div>
       <div class="actions">${ex ? '<button class="btn danger" data-a="del">Excluir</button>' : ''}<button class="btn" data-a="virarPromo" title="Tira da lista de eventos e deixa no calendário como Promoção">É promoção</button><span class="grow"></span><button class="btn" data-a="cancelar">Cancelar</button><button class="btn primary" data-a="save">Salvar</button></div>`,
     on: {
-      ticket: (v) => { d.ticket = v; }, data: (v) => { d.data = v; }, nome: (v) => { d.nome = v; }, responsavel: (v) => { d.responsavel = v; },
+      ticket: (v) => { d.ticket = v; }, doc: (v) => { d.doc = v; }, data: (v) => { d.data = v; }, nome: (v) => { d.nome = v; }, responsavel: (v) => { d.responsavel = v; },
       pessoas: (v) => { d.pessoas = v; atualizarPP(); }, valor: (v) => { st.valorTxt = v; d.valor = lerValor(v); atualizarPP(); }, hora: (v) => { d.hora = v; }, fim: (v) => { d.fim = v; }, obs: (v) => { d.obs = v; },
       loja: (x) => { d.loja = x.v; renderSheet(); },
       uber: (x) => { d[x.k] = !d[x.k]; renderSheet(); },
@@ -540,7 +541,7 @@ export function abrirFesta(id, preset = {}) {
       save: () => {
         if (!String(d.nome || '').trim() || !d.data) { toast('Preencha o nome e a data do evento'); return; }
         if (anexoOriginal && d.anexo !== anexoOriginal) removerArquivo(anexoOriginal);
-        const dados = { ...d, nome: d.nome.trim(), ticket: String(d.ticket || '').trim(), responsavel: String(d.responsavel || '').trim(), pessoas: d.pessoas === '' ? '' : Math.max(0, Number(d.pessoas) || 0) };
+        const dados = { ...d, nome: d.nome.trim(), ticket: String(d.ticket || '').trim(), doc: fmtDoc(d.doc), responsavel: String(d.responsavel || '').trim(), pessoas: d.pessoas === '' ? '' : Math.max(0, Number(d.pessoas) || 0) };
         update((s2) => { s2.eventos = s2.eventos || []; if (ex) Object.assign(s2.eventos.find((e) => e.id === id), dados); else s2.eventos.push({ ...dados, id: uid(), criado: today() }); });
         ui.evMes = monthKey(d.data);
         closeSheet(); toast(ex ? 'Evento salvo' : 'Evento criado · aparece no calendário');
