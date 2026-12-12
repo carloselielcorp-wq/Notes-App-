@@ -623,6 +623,7 @@ export function render() {
       evNovo: () => abrirFesta(null, { data: mk === cur ? t : mk + '-01', loja: ui.loja !== 'Todos' ? ui.loja : LOJAS[0] }),
       evNota: (d) => marcarEvento(d.id, 'notaEmitida'),
       evTicket: (d) => marcarEvento(d.id, 'anexoTicket'),
+      evAut: (d) => marcarEvento(d.id, 'ticketAut'),
       evVerAnexo: (d) => { const e = (get().eventos || []).find((x) => x.id === d.id); if (e && e.anexo) verAnexo(e.anexo); },
       anexo: (d) => { const e = (get().eventos || []).find((x) => x.id === d.id); if (e && e.anexo) verAnexo(e.anexo); },
       emitir: (d) => emitir(d.id, d.k),

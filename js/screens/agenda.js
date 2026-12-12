@@ -461,6 +461,7 @@ function telaEventos(abas) {
       evVerAnexo: (d) => { const e = (get().eventos || []).find((x) => x.id === d.id); if (e && e.anexo) verAnexo(e.anexo); },
       evNota: (d) => marcarEvento(d.id, 'notaEmitida'),
       evTicket: (d) => marcarEvento(d.id, 'anexoTicket'),
+      evAut: (d) => marcarEvento(d.id, 'ticketAut'),
       menu: (alvo) => {
         const row = alvo.closest('[data-a="evAbrir"]'); if (!row) return null;
         const id = row.dataset.id; const e = (get().eventos || []).find((x) => x.id === id); if (!e) return null;
@@ -502,7 +503,7 @@ export function abrirFesta(id, preset = {}) {
       <div class="ev-pp" id="f-pp" aria-live="polite">${ppTxt()}</div>
       <div class="field"><span class="lbl">Loja</span>${lojaEscolha(LOJAS, d.loja)}</div>
       <div class="field"><span class="lbl">Uber</span>${uberBotoes(d)}</div>
-      <div class="field nota-box"><div class="nota-cks"><label class="nota-ck"><input type="checkbox" data-ch="nota" ${d.notaEmitida ? 'checked' : ''}> <b>Nota emitida</b></label><label class="nota-ck"><input type="checkbox" data-ch="tkAnexo" ${d.anexoTicket ? 'checked' : ''}> <b>Anexado no ticket</b></label></div>
+      <div class="field nota-box"><div class="nota-cks"><label class="nota-ck"><input type="checkbox" data-ch="tkAut" ${d.ticketAut ? 'checked' : ''}> <b>Ticket autorizado</b></label><label class="nota-ck"><input type="checkbox" data-ch="nota" ${d.notaEmitida ? 'checked' : ''}> <b>Nota emitida</b></label><label class="nota-ck"><input type="checkbox" data-ch="tkAnexo" ${d.anexoTicket ? 'checked' : ''}> <b>Anexado no ticket</b></label></div>
         <div class="anexo">${d.anexo ? `<button type="button" class="pill" data-a="verAnexo">${icon('doc', 13)} ${esc(d.anexo.original)} · ${tamanhoTxt(d.anexo.tamanho)}</button><button type="button" class="pill" data-a="tirarAnexo">Remover anexo</button>`
           : st.enviando ? '<span class="small">Enviando o anexo…</span>' : `<label class="btn anexo-btn">${icon('plus', 14)} Anexar a nota (PDF ou foto)<input type="file" accept=".pdf,image/*,.xml" data-ch="arquivo" hidden></label>`}</div></div>
       <div class="field"><label for="f-ob">Observações</label><input id="f-ob" data-in="obs" value="${esc(d.obs)}" placeholder="Cardápio, decoração, contato…"></div>
@@ -517,6 +518,7 @@ export function abrirFesta(id, preset = {}) {
       uber: (x) => { d[x.k] = !d[x.k]; renderSheet(); },
       nota: (v, ds, el) => { d.notaEmitida = el.checked; },
       tkAnexo: (v, ds, el) => { d.anexoTicket = el.checked; },
+      tkAut: (v, ds, el) => { d.ticketAut = el.checked; },
       arquivo: async (v, ds, el) => {
         const f = el.files && el.files[0]; if (!f) return;
         st.enviando = true; renderSheet();
