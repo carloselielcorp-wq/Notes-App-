@@ -620,7 +620,7 @@ export function render() {
       open: (d) => abrir(d.id),
       abrirEv: () => { location.hash = '#/agenda'; },
       evAbrir: (d) => abrirFesta(d.id),
-      evNovo: () => abrirFesta(null, { data: mk === cur ? t : mk + '-01', loja: ui.loja !== 'Todos' ? ui.loja : LOJAS[0] }),
+      evNovo: () => abrirFesta(null, { data: mk === cur ? t : mk + '-01' }),
       evNota: (d) => marcarEvento(d.id, 'notaEmitida'),
       evTicket: (d) => marcarEvento(d.id, 'anexoTicket'),
       evAut: (d) => marcarEvento(d.id, 'ticketAut'),

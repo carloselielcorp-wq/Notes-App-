@@ -48,8 +48,8 @@ function collect(q) {
     ic: 'cart', c: '#2F8A4E', sc: score(c.item) + (c.status === 'recebido' ? 3 : 0), run: () => go('compras')
   })));
 
-  add('Eventos', (s.eventos || []).filter((e) => hit(e.nome, e.ticket, e.responsavel, e.loja)).map((e) => ({
-    t: (e.ticket ? '#' + e.ticket + ' ' : '') + e.nome, m: [br(e.data), e.responsavel, e.pessoas ? e.pessoas + ' pessoas' : '', e.notaEmitida ? 'nota emitida' : 'nota pendente'].filter(Boolean).join(' · '),
+  add('Eventos', (s.eventos || []).filter((e) => hit(e.nome, e.ticket, e.local, e.doc, e.loja)).map((e) => ({
+    t: (e.ticket ? '#' + e.ticket + ' ' : '') + e.nome, m: [br(e.data), e.local, e.pessoas ? e.pessoas + ' pessoas' : '', e.notaEmitida ? 'nota emitida' : 'nota pendente'].filter(Boolean).join(' · '),
     ic: 'star', c: '#8B5CF6', sc: score(e.nome), run: () => go('agenda', () => import('./screens/agenda.js').then((m) => m.abrirFesta(e.id)))
   })));
   add('Extras', (s.extras || []).filter((x) => hit(x.nome, x.loja)).map((x) => ({

@@ -64,7 +64,7 @@ export function defaults() {
     requests: [],
     rewards: [],
     extintores: [], // { id, loja, local, tipo, cap, recarga (válida até), hist }
-    eventos: [], // eventos do mês: { id, ticket, nome, data, hora, fim, loja, responsavel, pessoas, valor, notaEmitida, anexo, uberIda, uberVolta, obs }
+    eventos: [], // eventos do mês: { id, ticket, nome, data, hora, fim, loja, local, doc, pessoas, valor, notaEmitida, anexo, uberIda, uberVolta, obs }
     extras: [], // extras (diárias): { id, nome, loja, data, inicio, fim, intervalo, uberIda, uberVolta, valorHora, eventoId, status: 'ok'|'descartado', motivo, obs }
     comprasCats: null, // categorias de compras personalizadas (null = as padrão)
     comprasRec: [], // compras recorrentes: { id, loja, item, qtd, un, cat, forn, freq: 'semanal'|'quinzenal'|'mensal'|'dias', wday, mday, n, inicio, antes, ativo, criado, gerados }

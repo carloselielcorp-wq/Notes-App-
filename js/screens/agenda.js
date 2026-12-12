@@ -395,7 +395,7 @@ export function openEvent(id, date, time) {
         // Evento vai para a lista de eventos (com o relatório: ticket, pessoas, valor, nota) e aparece no calendário
         if (x.v === 'evento') { closeSheet();
           if (ex) { update((s2) => { const a = s2.agenda.find((e) => e.id === id); if (a) a.type = 'evento'; }); trazerEventosDaAgenda(); abrirFesta(id); return; }
-          abrirFesta(null, { nome: (document.getElementById('e-title')?.value ?? d.title).trim(), data: d.date, hora: d.time, fim: d.end, loja: d.loja || LOJAS[0], obs: d.notes }); return; }
+          abrirFesta(null, { nome: (document.getElementById('e-title')?.value ?? d.title).trim(), data: d.date, hora: d.time, fim: d.end, loja: d.loja || LOJA_EVENTO, obs: d.notes }); return; }
         d.type = x.v; renderSheet();
       },
       loja: (x) => { d.loja = x.v; renderSheet(); },
@@ -440,7 +440,7 @@ function telaEventos(abas) {
   const linha = (e) => `<div class="tl tl-link ev-l" data-a="evAbrir" data-id="${e.id}">
       <span class="ev-data"><b>${Number(e.data.slice(8))}</b><small>${DOW_SHORT[dow(e.data)]}</small></span>
       <span class="tl-t">${e.ticket ? `<span class="ev-ticket">#${esc(e.ticket)}</span> ` : ''}${esc(e.nome)}
-        <span class="tl-m">${esc([e.hora ? e.hora + (e.fim ? '–' + e.fim : '') : '', e.loja, e.responsavel ? 'resp.: ' + e.responsavel : '', e.pessoas ? e.pessoas + ' pessoas' : '', e.pessoas && e.valor ? brl(e.valor / e.pessoas) + ' por pessoa/pote' : ''].filter(Boolean).join(' · '))}</span></span>
+        <span class="tl-m">${esc([e.hora ? e.hora + (e.fim ? '–' + e.fim : '') : '', e.local, e.loja, e.pessoas ? e.pessoas + ' pessoas' : '', e.pessoas && e.valor ? brl(e.valor / e.pessoas) + ' por pessoa/pote' : ''].filter(Boolean).join(' · '))}</span></span>
       ${uberBadge(e)}
       <span class="ev-valor">${e.valor ? brl(e.valor) : ''}</span>
       ${e.anexo ? `<button class="pill" data-a="evVerAnexo" data-id="${e.id}" title="Ver a nota anexada">${icon('doc', 13)} Nota</button>` : ''}
@@ -481,10 +481,12 @@ function excluirFesta(id) {
   comDesfazer('evento-del:' + id, `[data-id="${id}"]`, 'excluir', () => { removerArquivo(e.anexo); update((st) => { st.eventos = st.eventos.filter((x) => x.id !== id); (st.extras || []).forEach((x) => { if (x.eventoId === id) x.eventoId = ''; }); }); }, 'Evento excluído · ' + e.nome);
 }
 
+// todo evento novo já vem com a loja Lagoa Mall marcada
+const LOJA_EVENTO = 'Lagoa Mall';
 export function abrirFesta(id, preset = {}) {
   const ex = id ? (get().eventos || []).find((e) => e.id === id) : null;
   if (id && !ex) return;
-  const d = ex ? { ...ex } : { ticket: '', nome: '', data: ui.aba === 'eventos' && monthKey(ui.sel || today()) !== ui.evMes ? ui.evMes + '-01' : (ui.sel || today()), hora: '', fim: '', loja: LOJAS[0], responsavel: '', pessoas: '', valor: 0, notaEmitida: false, anexo: null, uberIda: false, uberVolta: false, obs: '', ...preset };
+  const d = ex ? { ...ex } : { ticket: '', nome: '', data: ui.aba === 'eventos' && monthKey(ui.sel || today()) !== ui.evMes ? ui.evMes + '-01' : (ui.sel || today()), hora: '', fim: '', loja: LOJA_EVENTO, local: '', pessoas: '', valor: 0, notaEmitida: false, anexo: null, uberIda: false, uberVolta: false, obs: '', ...preset };
   const anexoOriginal = ex ? ex.anexo : null;
   const st = { enviando: false, valorTxt: d.valor ? String(d.valor).replace('.', ',') : '' };
   // custo por pessoa/pote, calculado sozinho enquanto digita (sem redesenhar o formulário)
@@ -494,9 +496,9 @@ export function abrirFesta(id, preset = {}) {
     html: `<div class="sheet-t">${ex ? 'Evento' : 'Novo evento'}</div>
       <div class="grid2"><div class="field"><label for="f-tk">Ticket</label><input id="f-tk" data-in="ticket" value="${esc(d.ticket)}" placeholder="Ex.: 10234" maxlength="30"></div>
         <div class="field"><label for="f-dt">Data</label><input id="f-dt" type="date" data-in="data" value="${esc(d.data)}"></div></div>
-      <div class="grid2"><div class="field"><label for="f-nm">Nome do evento</label><input id="f-nm" data-in="nome" value="${esc(d.nome)}" placeholder="Ex.: Aniversário da Ana" maxlength="100"></div>
+      <div class="grid2"><div class="field"><label for="f-nm">Nome de quem fechou</label><input id="f-nm" data-in="nome" value="${esc(d.nome)}" placeholder="Ex.: Ana Souza" maxlength="100"></div>
         <div class="field"><label for="f-doc">CPF ou CNPJ do cliente</label><input id="f-doc" data-in="doc" inputmode="numeric" value="${esc(fmtDoc(d.doc))}" placeholder="000.000.000-00" maxlength="20" autocomplete="off"></div></div>
-      <div class="grid2"><div class="field"><label for="f-rs">Responsável (quem vai realizar)</label><input id="f-rs" data-in="responsavel" value="${esc(d.responsavel)}" placeholder="Nome da pessoa" maxlength="60"></div>
+      <div class="grid2"><div class="field"><label for="f-lc">Local do evento</label><input id="f-lc" data-in="local" value="${esc(d.local || '')}" placeholder="Ex.: Salão do condomínio" maxlength="80"></div>
         <div class="field"><label for="f-ps">Quantidade de pessoas</label><input id="f-ps" type="number" min="0" data-in="pessoas" value="${esc(d.pessoas)}" placeholder="Ex.: 40"></div></div>
       <div class="grid2"><div class="field"><label for="f-vl">Valor (R$)</label><input id="f-vl" inputmode="decimal" data-in="valor" value="${esc(st.valorTxt)}" placeholder="Ex.: 1.250,00"></div>
         <div class="field"><span class="lbl">Horário (opcional)</span><div class="ftime"><input type="time" data-in="hora" value="${esc(d.hora)}" aria-label="Início"><span class="dash">–</span><input type="time" data-in="fim" value="${esc(d.fim)}" aria-label="Fim"></div></div></div>
@@ -512,7 +514,7 @@ export function abrirFesta(id, preset = {}) {
           <button type="button" class="btn mt8" data-a="exEv">${icon('plus', 14)} Extra para este evento</button>`; })() : '<div class="tiny">Salve o evento para programar os extras dele (ou faça isso depois, na aba Extras).</div>'}</div>
       <div class="actions">${ex ? '<button class="btn danger" data-a="del">Excluir</button>' : ''}<button class="btn" data-a="virarPromo" title="Tira da lista de eventos e deixa no calendário como Promoção">É promoção</button><span class="grow"></span><button class="btn" data-a="cancelar">Cancelar</button><button class="btn primary" data-a="save">Salvar</button></div>`,
     on: {
-      ticket: (v) => { d.ticket = v; }, doc: (v) => { d.doc = v; }, data: (v) => { d.data = v; }, nome: (v) => { d.nome = v; }, responsavel: (v) => { d.responsavel = v; },
+      ticket: (v) => { d.ticket = v; }, doc: (v) => { d.doc = v; }, data: (v) => { d.data = v; }, nome: (v) => { d.nome = v; }, local: (v) => { d.local = v; },
       pessoas: (v) => { d.pessoas = v; atualizarPP(); }, valor: (v) => { st.valorTxt = v; d.valor = lerValor(v); atualizarPP(); }, hora: (v) => { d.hora = v; }, fim: (v) => { d.fim = v; }, obs: (v) => { d.obs = v; },
       loja: (x) => { d.loja = x.v; renderSheet(); },
       uber: (x) => { d[x.k] = !d[x.k]; renderSheet(); },
@@ -541,9 +543,9 @@ export function abrirFesta(id, preset = {}) {
         closeSheet(); toast('Agora é Promoção no calendário · ' + nova.title);
       },
       save: () => {
-        if (!String(d.nome || '').trim() || !d.data) { toast('Preencha o nome e a data do evento'); return; }
+        if (!String(d.nome || '').trim() || !d.data) { toast('Preencha o nome de quem fechou e a data'); return; }
         if (anexoOriginal && d.anexo !== anexoOriginal) removerArquivo(anexoOriginal);
-        const dados = { ...d, nome: d.nome.trim(), ticket: String(d.ticket || '').trim(), doc: fmtDoc(d.doc), responsavel: String(d.responsavel || '').trim(), pessoas: d.pessoas === '' ? '' : Math.max(0, Number(d.pessoas) || 0) };
+        const dados = { ...d, nome: d.nome.trim(), ticket: String(d.ticket || '').trim(), doc: fmtDoc(d.doc), local: String(d.local || '').trim(), pessoas: d.pessoas === '' ? '' : Math.max(0, Number(d.pessoas) || 0) };
         update((s2) => { s2.eventos = s2.eventos || []; if (ex) Object.assign(s2.eventos.find((e) => e.id === id), dados); else s2.eventos.push({ ...dados, id: uid(), criado: today() }); });
         ui.evMes = monthKey(d.data);
         closeSheet(); toast(ex ? 'Evento salvo' : 'Evento criado · aparece no calendário');

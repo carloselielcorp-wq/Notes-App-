@@ -2101,3 +2101,22 @@ body.prd-arrastando, body.prd-arrastando * { cursor: grabbing !important; }
 .flt-todos { font-size: 11px; font-weight: 600; text-transform: none; letter-spacing: 0; color: #4F8BF0; text-decoration: none; }
 .flt-mob { display: flex; align-items: center; gap: 8px; }
 .flt-mob .flt-todos { flex-shrink: 0; }
+/* lista de eventos com todas as informações em colunas */
+.ocx-t.ev-t { min-width: 1180px; }
+.ocx-t.ev-t th, .ocx-t.ev-t td { padding-left: 7px; padding-right: 7px; }
+.ocx-t.ev-t td { white-space: nowrap; }
+.ocx-t.ev-t td .ocx-f { white-space: normal; min-width: 110px; display: inline-block; }
+.ocx-t.ev-t .ev-obs { max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
+.ocx-t.ev-t { min-width: 0; font-size: 11px; }
+.ocx-t.ev-t th { font-size: 9px; white-space: normal; line-height: 1.2; }
+.ocx-t.ev-t th, .ocx-t.ev-t td { padding-left: 5px; padding-right: 5px; }
+.ocx-t.ev-t td.ev-w { white-space: normal; min-width: 80px; max-width: 130px; }
+.ocx-t.ev-t td .ocx-f { min-width: 0; }
+.ocx-t.ev-t .ev-obs { white-space: normal; max-width: 130px; display: table-cell; overflow: hidden; }
+.ocx-t.ev-t .ocx-st { padding: 2px 7px; font-size: 10.5px; }
+.ocx-t.ev-m { table-layout: fixed; width: 100%; }
+.ocx-t.ev-m th:nth-child(1), .ocx-t.ev-m td:nth-child(1) { width: 47%; }
+.ocx-t.ev-m th:nth-child(2), .ocx-t.ev-m td:nth-child(2) { width: 28%; }
+.ocx-t.ev-m th:nth-child(3), .ocx-t.ev-m td:nth-child(3) { width: 25%; }
+.ocx-t.ev-m td { overflow-wrap: anywhere; }
+.ocx-t.ev-m .ev-sts .ocx-st { font-size: 10px; padding: 2px 6px; }
