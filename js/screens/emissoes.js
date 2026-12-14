@@ -541,7 +541,7 @@ export function render() {
     const w = sel ? ws[sel - 1] : null;
     corpo = `${nav}
       ${janelas}
-      <div class="ocs-tit"><b>${w ? `Semana ${w.n} · ${DIAS[dow(w.ini)]} ${br(w.ini).slice(0, 5)} a ${DIAS[dow(w.fim)]} ${br(w.fim).slice(0, 5)}` : monthName(mk) + ' · mês todo'}</b></div>
+      <div class="ocs-tit"><b>${w ? `Semana ${w.n} · ${DIAS[dow(w.ini)]} ${br(w.ini).slice(0, 5)} a ${DIAS[dow(w.fim)]} ${br(w.fim).slice(0, 5)}` : monthName(mk) + ' · mês todo'}</b><span class="grow"></span><button class="pill" data-a="codigos">${icon('search', 13)} Códigos salvos</button></div>
       ${antigas.length ? tabelaNota('Geral', antigas.sort(ordN), t, false, 'Ficaram de meses anteriores') : ''}
       ${lojas.filter((l) => l !== 'Geral' || porLj('Geral').length).map((l) => tabelaNota(l, porLj(l), t)).join('')}
       <div class="tiny mt8">Toque numa linha para editar. Toque no status quando a nota for emitida.</div>`;
