@@ -2120,3 +2120,18 @@ body.prd-arrastando, body.prd-arrastando * { cursor: grabbing !important; }
 .ocx-t.ev-m th:nth-child(3), .ocx-t.ev-m td:nth-child(3) { width: 25%; }
 .ocx-t.ev-m td { overflow-wrap: anywhere; }
 .ocx-t.ev-m .ev-sts .ocx-st { font-size: 10px; padding: 2px 6px; }
+
+/* atas: lista simples de fundo branco */
+.atl-cab { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; }
+.atl { list-style: none; margin: 0; padding: 0; background: #fff; color: #1f2328; border: 1px solid #e3e5e8; border-radius: 10px; overflow: hidden; }
+.atl-i { padding: 10px 12px; border-top: 1px solid #eceef0; cursor: pointer; }
+.atl-i:first-child { border-top: 0; }
+.atl-i:hover { background: #f7f8fa; }
+.atl-h { display: flex; align-items: center; gap: 8px; font-size: 11px; color: #6b7280; }
+.atl-ver { display: inline-flex; align-items: center; gap: 4px; background: #fff; color: #4b5563; border: 1px solid #d9dce0; border-radius: 999px; padding: 1px 8px; font: inherit; font-size: 11px; cursor: pointer; }
+.atl-ver:hover { color: #1f2328; border-color: #b8bcc2; }
+.atl-dl { display: grid; grid-template-columns: 78px 1fr; gap: 3px 10px; margin: 6px 0 0; font-size: 12.5px; }
+.atl-dl dt { font-size: 9.5px; text-transform: uppercase; letter-spacing: .04em; color: #6b7280; padding-top: 3px; }
+.atl-dl dd { margin: 0; line-height: 1.4; overflow-wrap: anywhere; }
+.atl-pauta { font-weight: 600; }
+.atl-nd { color: #9ca3af; }

@@ -312,18 +312,22 @@ export function abrirReuniao(id) {
 // ================= ATAS =================
 function telaAtas(s) {
   const as = (s.atas || []).slice().sort((a, b) => (b.data + (b.hora || '')).localeCompare(a.data + (a.hora || '')));
+  // lista simples, fundo branco: data · horário · local, pauta, orientação e quem foi orientado
+  const orientacao = (a) => String(a.texto || '').split('\n')
+    .map((l) => l.replace(/^\s*(#+\s*|[-*]\s*(\[[ xX]\]\s*)?)/, '').replace(/\*\*/g, '').trim()).filter((l) => l && l !== '-');
   const linha = (a) => {
-    const eq = equipe(lojaDe(a));
-    const pres = (a.presentes || []).filter((id) => eq.some((p) => p.id === id)).length;
-    return `<div class="tl tl-link" data-a="aAbrir" data-id="${a.id}">
-      <span class="ev-data"><b>${Number(a.data.slice(8))}</b><small>${DOW_SHORT[dow(a.data)]}</small></span>
-      <span class="tl-t">${esc(a.assunto)}<span class="tl-m">${esc([br(a.data) + '/' + a.data.slice(2, 4), lojaDe(a) === 'Ambas' ? 'ambas as lojas' : a.loja, eq.length ? pres + ' de ' + eq.length + ' presentes' : ''].filter(Boolean).join(' · '))}</span></span>
-      <button class="pill" data-a="aRel" data-id="${a.id}" title="Ver/imprimir a ata">${icon('doc', 13)} Ver</button></div>`;
+    const quem = [...(a.presentes || []).filter((id) => pessoa(id)).map(nomeDe), ...(String(a.convidados || '').trim() ? [a.convidados.trim()] : [])].join(', ');
+    const or = orientacao(a);
+    return `<li class="atl-i" data-a="aAbrir" data-id="${a.id}" tabindex="0">
+      <div class="atl-h"><span>${esc([DOW_SHORT[dow(a.data)] + ' ' + br(a.data), a.hora, lojaDe(a) === 'Ambas' ? 'Ambas as lojas' : a.loja].filter(Boolean).join(' · '))}</span><span class="grow"></span>
+        <button class="atl-ver" data-a="aRel" data-id="${a.id}" title="Ver / imprimir a ata">${icon('doc', 12)} Ver</button></div>
+      <dl class="atl-dl"><dt>Pauta</dt><dd class="atl-pauta">${esc(a.assunto)}</dd>
+        <dt>Orientação</dt><dd>${or.length ? or.map(esc).join('<br>') : '<span class="atl-nd">—</span>'}</dd>
+        <dt>Orientados</dt><dd>${quem ? esc(quem) : '<span class="atl-nd">—</span>'}</dd></dl></li>`;
   };
   return {
-    html: `<section class="card"><div class="card-h"><span class="t">Atas</span><button class="btn primary" data-a="aNova">${icon('plus', 15)} Nova ata</button></div>
-      <div class="tlist">${as.map(linha).join('') || '<div class="empty">Nenhuma ata ainda. Crie uma aqui ou conclua uma reunião.</div>'}</div>
-      <div class="tiny mt8">A checklist de presença usa a equipe cadastrada nos Feedbacks (Pessoas › Editar equipe).</div></section>`,
+    html: `<div class="atl-cab"><span class="small">${as.length} ${as.length === 1 ? 'ata' : 'atas'}</span><span class="grow"></span><button class="pill" data-a="aNova">${icon('plus', 13)} Nova ata</button></div>
+      ${as.length ? `<ul class="atl">${as.map(linha).join('')}</ul>` : '<div class="empty">Nenhuma ata ainda. Crie uma aqui ou conclua uma reunião.</div>'}`,
     on: {
       aNova: () => abrirAta(null),
       aAbrir: (d) => abrirAta(d.id),
