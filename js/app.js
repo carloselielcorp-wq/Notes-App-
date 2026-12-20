@@ -118,7 +118,7 @@ function navHTML(r, gaveta) {
     semanas: ['week', 'Semanas'],
     manutencao: ['wrench', 'Manutenção', () => n(maintLate(), true)],
     documentos: ['doc', 'Documentos', () => n(docsPendentes() + extPendentes(), true)],
-    atas: ['clip', 'Atas', () => n(atas.perguntasAbertas())],
+    atas: ['clip', 'Atas'],
     checklist: ['checklist', 'Checklist', () => n(checklist.checklistsAbertos())],
     folgas: ['sun', 'Folgas', () => n(folgas.pedidosPendentes())],
     cronograma: ['list', 'Cronograma'],
