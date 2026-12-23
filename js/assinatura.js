@@ -18,20 +18,20 @@ function caminho(ps) {
   return d + `L${u[0]} ${u[1]}`;
 }
 
-// op: { ata, quando, orientacaoHtml, pessoas: [{ id, nome }] que ainda não assinaram, assinaram: [nomes], salvar(assinatura) }
+// op: { ata, quando, fixo: { id, nome } (quem vai assinar) ou null para escolher/digitar, pessoas: [{ id, nome }] para escolher, assinaram: [nomes], salvar(assinatura) }
 export function telaAssinar(op) {
   document.getElementById('assinar')?.remove();
   const tracos = [];
   let atual = null, dedo = null;
-  let sel = op.pessoas.length === 1 ? 0 : -1;
+  let sel = -1;
   const v = document.createElement('div');
   v.id = 'assinar';
   v.innerHTML = `<div class="ass-box" role="dialog" aria-modal="true" aria-label="Assinar a ata">
-      <div class="ass-topo"><button type="button" class="ass-b" data-as="cancelar">Cancelar</button><b>Assinatura</b><button type="button" class="ass-b" data-as="limpar">Limpar</button></div>
-      <div class="ass-ata"><small>${esc(op.quando)}</small><b>${esc(op.ata.assunto)}</b><div>${op.orientacaoHtml}</div></div>
-      <div class="ass-quem"><span>Quem está assinando</span>
+      <div class="ass-topo"><button type="button" class="ass-b" data-as="cancelar">Cancelar</button><b>${esc(op.fixo ? op.fixo.nome : 'Assinatura')}</b><button type="button" class="ass-b" data-as="limpar">Limpar</button></div>
+      <div class="ass-ata">${esc(op.ata.assunto)}<small>${esc(op.quando)}</small></div>
+      ${op.fixo ? '' : `<div class="ass-quem"><span>Quem está assinando</span>
         ${op.pessoas.length ? `<div class="ass-ps">${op.pessoas.map((p, i) => `<button type="button" data-as="pessoa" data-i="${i}" aria-pressed="${i === sel}">${esc(p.nome)}</button>`).join('')}</div>` : ''}
-        <input type="text" maxlength="80" autocomplete="off" autocapitalize="words" placeholder="${op.pessoas.length ? 'Ou digite o nome' : 'Digite o nome'}" aria-label="Nome de quem está assinando"></div>
+        <input type="text" maxlength="80" autocomplete="off" autocapitalize="words" placeholder="${op.pessoas.length ? 'Ou digite o nome' : 'Digite o nome'}" aria-label="Nome de quem está assinando"></div>`}
       <div class="ass-area"><svg aria-label="Assine aqui com o dedo"><path fill="none" stroke="#1D1D1F" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="ass-dica">Assine aqui com o dedo</span><i></i></div>
       <button type="button" class="ass-ok" data-as="ok">Confirmar assinatura</button></div>`;
   const area = v.querySelector('.ass-area'), path = v.querySelector('path'), dica = v.querySelector('.ass-dica'), campo = v.querySelector('input');
@@ -42,14 +42,14 @@ export function telaAssinar(op) {
   };
   area.addEventListener('pointerdown', (e) => {
     if (dedo !== null || (e.pointerType === 'mouse' && e.button)) return;
-    e.preventDefault(); campo.blur(); dedo = e.pointerId;
+    e.preventDefault(); if (campo) campo.blur(); dedo = e.pointerId;
     try { area.setPointerCapture(dedo); } catch (er) { /* sem captura, segue desenhando */ }
     atual = []; tracos.push(atual); ponto(e); desenhar();
   });
   area.addEventListener('pointermove', (e) => {
     if (e.pointerId !== dedo) return;
     const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
-    (evs.length ? evs : [e]).forEach(ponto); desenhar();
+    [...evs, e].forEach(ponto); desenhar();
   });
   const soltar = (e) => { if (e.pointerId === dedo) { dedo = null; atual = null; } };
   area.addEventListener('pointerup', soltar);
@@ -59,11 +59,11 @@ export function telaAssinar(op) {
   ['touchstart', 'contextmenu'].forEach((n) => v.addEventListener(n, (e) => e.stopPropagation()));
 
   const marcar = () => v.querySelectorAll('[data-as="pessoa"]').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.i) === sel)));
-  campo.addEventListener('input', () => { if (campo.value.trim()) { sel = -1; marcar(); } });
+  if (campo) campo.addEventListener('input', () => { if (campo.value.trim()) { sel = -1; marcar(); } });
   const fechar = () => { v.remove(); document.removeEventListener('keydown', tecla, true); };
   const tecla = (e) => { if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); fechar(); } };
   const confirmar = () => {
-    const p = op.pessoas[sel], nome = p ? p.nome : campo.value.trim().replace(/\s+/g, ' ');
+    const p = op.fixo || op.pessoas[sel], nome = p ? p.nome : campo.value.trim().replace(/\s+/g, ' ');
     if (!nome) { toast('Marque a pessoa ou digite o nome'); return; }
     if (!p && op.assinaram.some((n) => n.toLowerCase() === nome.toLowerCase())) { toast(nome + ' já assinou esta ata'); return; }
     const tam = tracos.reduce((t, ps) => t + ps.reduce((a, q, i) => a + (i ? Math.hypot(q[0] - ps[i - 1][0], q[1] - ps[i - 1][1]) : 0), 0), 0);

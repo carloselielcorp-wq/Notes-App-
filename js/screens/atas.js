@@ -107,18 +107,24 @@ export function feedbackComPautas(pid, marcarFeedback) {
 const mudouDepois = (a, x) => x.base !== marcaDe(a);
 const localTxt = (a) => (lojaDe(a) === 'Ambas' ? 'Ambas as lojas' : a.loja);
 const outros = (a) => String(a.convidados || '').split(',').map((n) => n.trim()).filter(Boolean);
-function assinarAta(id, depois) {
-  const a = (get().atas || []).find((x) => x.id === id); if (!a) return;
+const mesmo = (x, p) => (p.id ? x.pessoaId === p.id : !x.pessoaId && x.nome.toLowerCase() === p.nome.toLowerCase());
+// quem foi orientado (marcados, outros nomes e quem já assinou), cada um com a sua assinatura, se tiver
+function orientados(a) {
   const feitas = a.assinaturas || [];
-  const eq = equipe(lojaDe(a));
-  const marcados = eq.filter((p) => (a.presentes || []).includes(p.id));
-  // quem foi marcado na ata; se ninguém foi, a equipe toda para escolher
-  const lista = marcados.length || outros(a).length ? [...marcados.map((p) => ({ id: p.id, nome: p.n })), ...outros(a).map((nome) => ({ id: '', nome }))] : eq.map((p) => ({ id: p.id, nome: p.n }));
-  const jaFoi = (p) => feitas.some((x) => (p.id ? x.pessoaId === p.id : x.nome.toLowerCase() === p.nome.toLowerCase()));
+  const lista = [...equipe(lojaDe(a)).filter((p) => (a.presentes || []).includes(p.id)).map((p) => ({ id: p.id, nome: p.n })), ...outros(a).map((nome) => ({ id: '', nome }))];
+  feitas.forEach((x) => { if (!lista.some((p) => mesmo(x, p))) lista.push({ id: x.pessoaId, nome: x.nome }); });
+  return lista.map((p) => ({ ...p, ass: feitas.find((x) => mesmo(x, p)) }));
+}
+function assinarAta(id, fixo) {
+  const a = (get().atas || []).find((x) => x.id === id); if (!a) return;
+  const lista = orientados(a);
   telaAssinar({
-    ata: a, quando: [quando(a.data, a.hora), localTxt(a)].join(' · '), orientacaoHtml: `<div class="md">${renderMd(a.texto || '')}</div>`,
-    pessoas: lista.filter((p) => !jaFoi(p)), assinaram: feitas.map((x) => x.nome),
+    ata: a, fixo, quando: [quando(a.data, a.hora), localTxt(a)].join(' · '),
+    // "Outra pessoa": quem da equipe ainda não está na lista
+    pessoas: equipe(lojaDe(a)).filter((p) => !lista.some((q) => q.id === p.id)).map((p) => ({ id: p.id, nome: p.n })), assinaram: lista.filter((p) => p.ass).map((p) => p.nome),
     salvar: (x) => {
+      // nome digitado igual ao de alguém marcado: vale como a assinatura dessa pessoa
+      const p = !x.pessoaId && lista.find((q) => q.nome.toLowerCase() === x.nome.toLowerCase()); if (p) { x.pessoaId = p.id; x.nome = p.nome; }
       update((s2) => {
         const y = s2.atas.find((z) => z.id === id); if (!y) return;
         y.assinaturas = [...(y.assinaturas || []), x];
@@ -126,10 +132,35 @@ function assinarAta(id, depois) {
         if (x.pessoaId) { if (!(y.presentes || []).includes(x.pessoaId)) y.presentes = [...(y.presentes || []), x.pessoaId]; }
         else if (!outros(y).some((n) => n.toLowerCase() === x.nome.toLowerCase())) y.convidados = [...outros(y), x.nome].join(', ');
       });
-      toast('Assinado · ' + x.nome + ' · ' + quandoAssinou(x));
-      if (depois) depois();
+      renderSheet();
     }
   });
+}
+
+// Abrir a ata: leitura, com um botão Assinar em cada pessoa. Editar fica à parte.
+export function verAta(id, irAssinar) {
+  if (!(get().atas || []).some((a) => a.id === id)) return;
+  openSheet(() => {
+    const a = get().atas.find((x) => x.id === id); if (!a) return null;
+    const ps = orientados(a), n = ps.filter((p) => p.ass).length;
+    return {
+      html: `<div class="va"><div class="va-t">${esc(a.assunto)}</div><div class="va-s">${esc([quando(a.data, a.hora), localTxt(a)].join(' · '))}</div>
+        <div class="va-o md">${renderMd(a.texto || '') || '<p>Sem orientação escrita.</p>'}</div>
+        <div class="va-h"><b>Assinaturas</b><span>${ps.length ? n + ' de ' + ps.length : ''}</span></div>
+        ${ps.map((p, i) => (p.ass ? `<div class="va-p">${assinaturaSvg(p.ass)}<div class="grow"><b>${esc(p.nome)}</b><small>${quandoAssinou(p.ass)}</small>${mudouDepois(a, p.ass) ? '<small class="ass-av">Ata alterada depois</small>' : ''}</div><span class="va-ok">${icon('check', 16)}</span></div>`
+          : `<div class="va-p"><div class="grow"><b>${esc(p.nome)}</b><small>Falta assinar</small></div><button class="va-b" data-a="assinar" data-i="${i}">Assinar</button></div>`)).join('')}
+        <button class="va-mais" data-a="outra">${icon('plus', 16)} ${ps.length ? 'Outra pessoa vai assinar' : 'Assinar'}</button>
+        <div class="va-r"><button class="btn" data-a="editar">${icon('pencil', 15)} Editar</button><button class="btn" data-a="rel">${icon('doc', 15)} Imprimir</button></div></div>`,
+      on: {
+        assinar: (d) => { const p = ps[Number(d.i)]; if (p) assinarAta(id, { id: p.id, nome: p.nome }); },
+        outra: () => assinarAta(id, null),
+        editar: () => abrirAta(id),
+        rel: () => relatorioAta(a)
+      }
+    };
+  });
+  const sh = document.getElementById('sheet'); sh.scrollTop = 0;
+  if (irAssinar) sh.querySelector('.va-h').scrollIntoView();
 }
 
 function telaAtas(s) {
@@ -141,25 +172,25 @@ function telaAtas(s) {
     const quem = [...(a.presentes || []).filter((id) => pessoa(id)).map(nomeDe), ...(String(a.convidados || '').trim() ? [a.convidados.trim()] : [])].join(', ');
     const or = orientacao(a);
     return `<li class="atl-i" data-a="aAbrir" data-id="${a.id}" tabindex="0">
-      <div class="atl-h"><span>${esc([DOW_SHORT[dow(a.data)] + ' ' + br(a.data), a.hora, lojaDe(a) === 'Ambas' ? 'Ambas as lojas' : a.loja].filter(Boolean).join(' · '))}</span><span class="grow"></span>
-        <button class="atl-ver" data-a="aRel" data-id="${a.id}" title="Ver / imprimir a ata">${icon('doc', 12)} Ver</button><button class="atl-ver" data-a="aAss" data-id="${a.id}" title="Assinar com o dedo">${icon('pencil', 12)} Assinar</button></div>
+      <div class="atl-h"><span>${esc([DOW_SHORT[dow(a.data)] + ' ' + br(a.data), a.hora, lojaDe(a) === 'Ambas' ? 'Ambas as lojas' : a.loja].filter(Boolean).join(' · '))}</span></div>
       <dl class="atl-dl"><dt>Pauta</dt><dd class="atl-pauta">${esc(a.assunto)}</dd>
         <dt>Orientação</dt><dd>${or.length ? or.map(esc).join('<br>') : '<span class="atl-nd">—</span>'}</dd>
         <dt>Orientados</dt><dd>${quem ? esc(quem) : '<span class="atl-nd">—</span>'}</dd>
-        ${(a.assinaturas || []).length ? `<dt>Assinado</dt><dd>${a.assinaturas.map((x) => `${esc(x.nome)} <span class="atl-ass">${quandoAssinou(x)}${mudouDepois(a, x) ? ' · ata alterada depois' : ''}</span>`).join('<br>')}</dd>` : ''}</dl></li>`;
+        ${(a.assinaturas || []).length ? `<dt>Assinado</dt><dd>${a.assinaturas.map((x) => `${esc(x.nome)} <span class="atl-ass">${quandoAssinou(x)}${mudouDepois(a, x) ? ' · ata alterada depois' : ''}</span>`).join('<br>')}</dd>` : ''}</dl>
+      <div class="atl-bs"><button class="atl-ver" data-a="aRel" data-id="${a.id}">${icon('doc', 14)} Ver</button><button class="atl-ver atl-as" data-a="aAss" data-id="${a.id}">${icon('pencil', 14)} Assinar</button></div></li>`;
   };
   return {
     html: `<div class="atl-cab"><span class="small">${as.length} ${as.length === 1 ? 'ata' : 'atas'}</span><span class="grow"></span><button class="pill" data-a="aNova">${icon('plus', 13)} Nova ata</button></div>
       ${as.length ? `<ul class="atl">${as.map(linha).join('')}</ul>` : '<div class="empty">Nenhuma ata ainda. Crie uma aqui ou conclua uma reunião.</div>'}`,
     on: {
       aNova: () => abrirAta(null),
-      aAbrir: (d) => abrirAta(d.id),
+      aAbrir: (d) => verAta(d.id),
+      aAss: (d) => verAta(d.id, true),
       aRel: (d) => { const a = (get().atas || []).find((x) => x.id === d.id); if (a) relatorioAta(a); },
-      aAss: (d) => assinarAta(d.id),
       menu: (alvo) => {
         const row = alvo.closest('[data-a="aAbrir"]'); if (!row) return null;
         const id = row.dataset.id; const a = (get().atas || []).find((x) => x.id === id); if (!a) return null;
-        return [{ label: 'Abrir / editar', icone: 'pencil', fn: () => abrirAta(id) }, { label: 'Assinar', icone: 'check', fn: () => assinarAta(id) }, { label: 'Ver / imprimir', icone: 'doc', fn: () => relatorioAta(a) }, '-',
+        return [{ label: 'Abrir / assinar', icone: 'check', fn: () => verAta(id) }, { label: 'Editar', icone: 'pencil', fn: () => abrirAta(id) }, { label: 'Ver / imprimir', icone: 'doc', fn: () => relatorioAta(a) }, '-',
           { label: 'Excluir', icone: 'trash', perigo: true, fn: () => comDesfazer('ata-del:' + id, `[data-id="${id}"]`, 'excluir', () => update((st) => { st.atas = st.atas.filter((x) => x.id !== id); }), 'Ata excluída') }];
       }
     }
@@ -176,11 +207,12 @@ export function abrirAta(id) {
     const eq = equipe(d.loja);
     const lojasEq = d.loja === 'Ambas' ? LOJAS : [d.loja];
     const ass = d.assinaturas || [];
-    const assHtml = ex ? `<div class="field ass-sec"><div class="between"><span class="lbl">Assinaturas${ass.length ? ' · ' + ass.length : ''}</span><button class="btn primary" data-a="assinar">${icon('pencil', 14)} Assinar</button></div>
-      ${ass.map((x) => `<div class="ass-l">${assinaturaSvg(x)}<div class="grow"><b>${esc(x.nome)}</b><small>Assinou em ${quandoAssinou(x)}</small>${mudouDepois(d, x) ? '<small class="ass-av">A ata foi alterada depois desta assinatura</small>' : ''}</div><button class="pill" data-a="tirarAss" data-id="${x.id}">${tirar === x.id ? 'Confirmar' : 'Remover'}</button></div>`).join('') || '<div class="tiny">Ninguém assinou ainda.</div>'}</div>` : '';
+    const assHtml = ass.length ? `<div class="field ass-sec"><span class="lbl">Assinaturas · ${ass.length}</span>
+      ${ass.map((x) => `<div class="ass-l">${assinaturaSvg(x)}<div class="grow"><b>${esc(x.nome)}</b><small>Assinou em ${quandoAssinou(x)}</small>${mudouDepois(d, x) ? '<small class="ass-av">A ata foi alterada depois desta assinatura</small>' : ''}</div><button class="pill" data-a="tirarAss" data-id="${x.id}">${tirar === x.id ? 'Confirmar' : 'Remover'}</button></div>`).join('')}</div>` : '';
     return {
-      html: `<div class="sheet-t">${ex ? 'Ata' : 'Nova ata'}</div>${assHtml}
+      html: `<div class="at-form"><div class="sheet-t">${ex ? 'Editar ata' : 'Nova ata'}</div>
         <div class="field"><label for="at-a">Pauta</label><input id="at-a" data-in="assunto" value="${esc(d.assunto)}" placeholder="Ex.: Alinhamento do fechamento de caixa" maxlength="140"></div>
+        <div class="field"><label for="at-x">Orientação</label><textarea id="at-x" data-in="texto" rows="6" placeholder="O que foi orientado, um item por linha">${esc(d.texto)}</textarea></div>
         <div class="grid2"><div class="field"><label for="at-d">Data</label><input id="at-d" type="date" data-ch="data" value="${esc(d.data)}"></div>
           <div class="field"><label for="at-h">Horário</label><input id="at-h" type="time" data-ch="hora" value="${esc(d.hora)}"></div></div>
         <div class="field"><span class="lbl">Local</span>${chips(LOCAIS.map((l) => ({ v: l, label: l === 'Ambas' ? 'Ambas as lojas' : l, on: d.loja === l })), 'loja')}</div>
@@ -188,29 +220,24 @@ export function abrirAta(id) {
           <span class="row" style="gap:4px"><button class="pill" data-a="todos">Todos</button><button class="pill" data-a="nenhum">Limpar</button></span></div>
           ${lojasEq.map((l) => { const xs = eq.filter((p) => p.loja === l); return `${lojasEq.length > 1 ? `<div class="fb-g"><span>${esc(l)}</span></div>` : ''}<div class="at-eq">${xs.map((p) => `<label class="at-p"><input type="checkbox" data-ch="pres" data-id="${p.id}" ${pres.has(p.id) ? 'checked' : ''}><span>${esc(p.n)}<small>${esc(p.f)}</small></span></label>`).join('') || '<div class="tiny">Ninguém cadastrado nesta loja.</div>'}</div>`; }).join('')}</div>
         <div class="field"><label for="at-c">Outras pessoas orientadas (opcional)</label><input id="at-c" data-in="convidados" value="${esc(d.convidados)}" placeholder="Ex.: técnico, supervisor regional" maxlength="200"></div>
-        <div class="field"><label for="at-x">Orientação</label><textarea id="at-x" data-in="texto" rows="9" placeholder="O que foi orientado, um item por linha">${esc(d.texto)}</textarea><div class="tiny mt8">Aceita a mesma formatação das Notas: # título, - lista, - [ ] tarefa, **negrito**.</div></div>
-        <div class="actions" style="flex-wrap:wrap">${ex ? '<button class="btn danger" data-a="del">Excluir</button>' : ''}<button class="btn" data-a="rel">${icon('doc', 15)} Ver / imprimir</button><span class="grow"></span><button class="btn" data-a="fechar">Cancelar</button><button class="btn primary" data-a="save">Salvar</button></div>`,
+        ${assHtml}
+        <div class="actions at-acs">${ex ? '<button class="btn danger" data-a="del">Excluir</button>' : ''}<span class="grow"></span><button class="btn" data-a="fechar">Cancelar</button><button class="btn" data-a="save">Salvar</button><button class="btn primary" data-a="saveAss">${icon('pencil', 14)} Salvar e assinar</button></div></div>`,
       on: {
         assunto: (v) => { d.assunto = v; }, data: (v) => { d.data = v || today(); }, hora: (v) => { d.hora = v; }, convidados: (v) => { d.convidados = v; }, texto: (v) => { d.texto = v; },
         loja: (x) => { d.loja = x.v; renderSheet(); },
         pres: (v, ds, el) => { if (el.checked) pres.add(ds.id); else pres.delete(ds.id); const n = document.getElementById('at-np'); if (n) n.textContent = equipe(d.loja).filter((p) => pres.has(p.id)).length; },
         todos: () => { equipe(d.loja).forEach((p) => pres.add(p.id)); renderSheet(); },
         nenhum: () => { pres.clear(); renderSheet(); },
-        rel: () => relatorioAta({ ...d, presentes: [...pres] }),
-        fechar: () => closeSheet(),
+        fechar: () => (ex ? verAta(id) : closeSheet()),
         del: () => { closeSheet(); update((s2) => { s2.atas = s2.atas.filter((a) => a.id !== id); }); toast('Ata excluída'); },
-        // guarda o que foi mudado antes de assinar, para a pessoa ler e assinar a versão atual
-        assinar: () => {
-          if (!salvar()) return;
-          assinarAta(id, () => { const a = get().atas.find((x) => x.id === id); d.assinaturas = a.assinaturas; d.convidados = a.convidados; a.presentes.forEach((p) => pres.add(p)); renderSheet(); });
-        },
         tirarAss: (x) => {
           if (tirar !== x.id) { tirar = x.id; renderSheet(); return; }
           tirar = ''; d.assinaturas = d.assinaturas.filter((y) => y.id !== x.id);
           update((s2) => { const a = s2.atas.find((y) => y.id === id); if (a) a.assinaturas = (a.assinaturas || []).filter((y) => y.id !== x.id); });
           renderSheet(); toast('Assinatura removida');
         },
-        save: () => { if (!salvar()) return; closeSheet(); toast(ex ? 'Ata salva' : 'Ata criada'); }
+        save: () => { if (!salvar()) return; toast(ex ? 'Ata salva' : 'Ata criada'); if (ex) verAta(id); else closeSheet(); },
+        saveAss: () => { if (salvar()) verAta(id, true); }
       }
     };
   });
@@ -218,7 +245,7 @@ export function abrirAta(id) {
     const assunto = String(d.assunto || '').trim();
     if (!assunto) { toast('Escreva a pauta'); return false; }
     const dados = { assunto, data: d.data, hora: d.hora, loja: d.loja, presentes: [...pres].filter((pid) => equipe(d.loja).some((p) => p.id === pid)), convidados: String(d.convidados || '').trim(), texto: d.texto || '' };
-    update((s2) => { if (ex) Object.assign(s2.atas.find((a) => a.id === id), dados); else s2.atas.push({ ...dados, id: uid(), reuniaoId: '', criado: today() }); });
+    update((s2) => { if (ex) Object.assign(s2.atas.find((a) => a.id === id), dados); else { id = uid(); s2.atas.push({ ...dados, id, reuniaoId: '', criado: today() }); } });
     return true;
   }
   setTimeout(() => { if (!ex) document.getElementById('at-a')?.focus(); }, 60);
