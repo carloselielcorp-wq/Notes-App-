@@ -71,7 +71,7 @@ export function defaults() {
     compras: [], // { id, loja, item, qtd, un, cat, forn, status: 'comprar'|'pedido'|'recebido', urg, para, obs, criado, pedidoEm, recebidoEm }
     dias: {}, // dias encerrados: { 'AAAA-MM-DD': { pct, total, feitas, pend, at, amanha, data, semana } }
     notes: [], // anotações: { id, title, body (Markdown), created, updated }
-    atas: [], // atas: { id, assunto, data, hora, loja ('Ambas' ou a loja), presentes: [ids da equipe], convidados, texto (Markdown), reuniaoId, criado }
+    atas: [], // atas: { id, assunto, data, hora, loja ('Ambas' ou a loja), presentes: [ids da equipe], convidados, texto (Markdown), reuniaoId, criado, assinaturas: [{ id, pessoaId, nome, em, tr, vb, base }] (js/assinatura.js) }
     pautas: [], // pautas: { id, texto, loja, pessoaId (pauta para o feedback de alguém), status: 'aberta'|'discutida', criado, discutidaEm, onde }
     reunioes: [], // reuniões: { id, titulo, data, hora, loja, itens: [{ id, pautaId, texto, nota }], status: 'planejada'|'realizada', ataId, criado }
     perguntas: [], // perguntas recebidas: { id, texto, quem: { pessoaId, pessoas:[ids], nome }, prazo, prio, status: 'aberta'|'respondida', resposta, criado, respondidaEm }

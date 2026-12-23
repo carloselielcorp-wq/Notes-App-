@@ -4,6 +4,7 @@ import { get, update, LOJAS } from '../store.js';
 import { header, icon, chips, openSheet, closeSheet, renderSheet, toast, comDesfazer } from '../ui.js';
 import { today, br, esc, uid, addDays, DOW_SHORT, dow } from '../util.js';
 import { renderMd } from '../md.js';
+import { telaAssinar, assinaturaSvg, quandoAssinou, marcaDe } from '../assinatura.js';
 
 const LOCAIS = ['Ambas', ...LOJAS];
 
@@ -102,6 +103,35 @@ export function feedbackComPautas(pid, marcarFeedback) {
 }
 
 // ================= ATAS =================
+// Assinaturas: abre a tela branca e guarda na ata com nome, data e hora
+const mudouDepois = (a, x) => x.base !== marcaDe(a);
+const localTxt = (a) => (lojaDe(a) === 'Ambas' ? 'Ambas as lojas' : a.loja);
+const outros = (a) => String(a.convidados || '').split(',').map((n) => n.trim()).filter(Boolean);
+function assinarAta(id, depois) {
+  const a = (get().atas || []).find((x) => x.id === id); if (!a) return;
+  const feitas = a.assinaturas || [];
+  const eq = equipe(lojaDe(a));
+  const marcados = eq.filter((p) => (a.presentes || []).includes(p.id));
+  // quem foi marcado na ata; se ninguém foi, a equipe toda para escolher
+  const lista = marcados.length || outros(a).length ? [...marcados.map((p) => ({ id: p.id, nome: p.n })), ...outros(a).map((nome) => ({ id: '', nome }))] : eq.map((p) => ({ id: p.id, nome: p.n }));
+  const jaFoi = (p) => feitas.some((x) => (p.id ? x.pessoaId === p.id : x.nome.toLowerCase() === p.nome.toLowerCase()));
+  telaAssinar({
+    ata: a, quando: [quando(a.data, a.hora), localTxt(a)].join(' · '), orientacaoHtml: `<div class="md">${renderMd(a.texto || '')}</div>`,
+    pessoas: lista.filter((p) => !jaFoi(p)), assinaram: feitas.map((x) => x.nome),
+    salvar: (x) => {
+      update((s2) => {
+        const y = s2.atas.find((z) => z.id === id); if (!y) return;
+        y.assinaturas = [...(y.assinaturas || []), x];
+        // quem assinou entra também em "Quem foi orientado"
+        if (x.pessoaId) { if (!(y.presentes || []).includes(x.pessoaId)) y.presentes = [...(y.presentes || []), x.pessoaId]; }
+        else if (!outros(y).some((n) => n.toLowerCase() === x.nome.toLowerCase())) y.convidados = [...outros(y), x.nome].join(', ');
+      });
+      toast('Assinado · ' + x.nome + ' · ' + quandoAssinou(x));
+      if (depois) depois();
+    }
+  });
+}
+
 function telaAtas(s) {
   const as = (s.atas || []).slice().sort((a, b) => (b.data + (b.hora || '')).localeCompare(a.data + (a.hora || '')));
   // lista simples, fundo branco: data · horário · local, pauta, orientação e quem foi orientado
@@ -112,10 +142,11 @@ function telaAtas(s) {
     const or = orientacao(a);
     return `<li class="atl-i" data-a="aAbrir" data-id="${a.id}" tabindex="0">
       <div class="atl-h"><span>${esc([DOW_SHORT[dow(a.data)] + ' ' + br(a.data), a.hora, lojaDe(a) === 'Ambas' ? 'Ambas as lojas' : a.loja].filter(Boolean).join(' · '))}</span><span class="grow"></span>
-        <button class="atl-ver" data-a="aRel" data-id="${a.id}" title="Ver / imprimir a ata">${icon('doc', 12)} Ver</button></div>
+        <button class="atl-ver" data-a="aRel" data-id="${a.id}" title="Ver / imprimir a ata">${icon('doc', 12)} Ver</button><button class="atl-ver" data-a="aAss" data-id="${a.id}" title="Assinar com o dedo">${icon('pencil', 12)} Assinar</button></div>
       <dl class="atl-dl"><dt>Pauta</dt><dd class="atl-pauta">${esc(a.assunto)}</dd>
         <dt>Orientação</dt><dd>${or.length ? or.map(esc).join('<br>') : '<span class="atl-nd">—</span>'}</dd>
-        <dt>Orientados</dt><dd>${quem ? esc(quem) : '<span class="atl-nd">—</span>'}</dd></dl></li>`;
+        <dt>Orientados</dt><dd>${quem ? esc(quem) : '<span class="atl-nd">—</span>'}</dd>
+        ${(a.assinaturas || []).length ? `<dt>Assinado</dt><dd>${a.assinaturas.map((x) => `${esc(x.nome)} <span class="atl-ass">${quandoAssinou(x)}${mudouDepois(a, x) ? ' · ata alterada depois' : ''}</span>`).join('<br>')}</dd>` : ''}</dl></li>`;
   };
   return {
     html: `<div class="atl-cab"><span class="small">${as.length} ${as.length === 1 ? 'ata' : 'atas'}</span><span class="grow"></span><button class="pill" data-a="aNova">${icon('plus', 13)} Nova ata</button></div>
@@ -124,10 +155,11 @@ function telaAtas(s) {
       aNova: () => abrirAta(null),
       aAbrir: (d) => abrirAta(d.id),
       aRel: (d) => { const a = (get().atas || []).find((x) => x.id === d.id); if (a) relatorioAta(a); },
+      aAss: (d) => assinarAta(d.id),
       menu: (alvo) => {
         const row = alvo.closest('[data-a="aAbrir"]'); if (!row) return null;
         const id = row.dataset.id; const a = (get().atas || []).find((x) => x.id === id); if (!a) return null;
-        return [{ label: 'Abrir / editar', icone: 'pencil', fn: () => abrirAta(id) }, { label: 'Ver / imprimir', icone: 'doc', fn: () => relatorioAta(a) }, '-',
+        return [{ label: 'Abrir / editar', icone: 'pencil', fn: () => abrirAta(id) }, { label: 'Assinar', icone: 'check', fn: () => assinarAta(id) }, { label: 'Ver / imprimir', icone: 'doc', fn: () => relatorioAta(a) }, '-',
           { label: 'Excluir', icone: 'trash', perigo: true, fn: () => comDesfazer('ata-del:' + id, `[data-id="${id}"]`, 'excluir', () => update((st) => { st.atas = st.atas.filter((x) => x.id !== id); }), 'Ata excluída') }];
       }
     }
@@ -139,11 +171,15 @@ export function abrirAta(id) {
   if (id && !ex) return;
   const d = ex ? JSON.parse(JSON.stringify(ex)) : { assunto: '', data: today(), hora: '', loja: 'Ambas', presentes: [], convidados: '', texto: '' };
   const pres = new Set(d.presentes || []);
+  let tirar = ''; // assinatura esperando a confirmação para sair
   openSheet(() => {
     const eq = equipe(d.loja);
     const lojasEq = d.loja === 'Ambas' ? LOJAS : [d.loja];
+    const ass = d.assinaturas || [];
+    const assHtml = ex ? `<div class="field ass-sec"><div class="between"><span class="lbl">Assinaturas${ass.length ? ' · ' + ass.length : ''}</span><button class="btn primary" data-a="assinar">${icon('pencil', 14)} Assinar</button></div>
+      ${ass.map((x) => `<div class="ass-l">${assinaturaSvg(x)}<div class="grow"><b>${esc(x.nome)}</b><small>Assinou em ${quandoAssinou(x)}</small>${mudouDepois(d, x) ? '<small class="ass-av">A ata foi alterada depois desta assinatura</small>' : ''}</div><button class="pill" data-a="tirarAss" data-id="${x.id}">${tirar === x.id ? 'Confirmar' : 'Remover'}</button></div>`).join('') || '<div class="tiny">Ninguém assinou ainda.</div>'}</div>` : '';
     return {
-      html: `<div class="sheet-t">${ex ? 'Ata' : 'Nova ata'}</div>
+      html: `<div class="sheet-t">${ex ? 'Ata' : 'Nova ata'}</div>${assHtml}
         <div class="field"><label for="at-a">Pauta</label><input id="at-a" data-in="assunto" value="${esc(d.assunto)}" placeholder="Ex.: Alinhamento do fechamento de caixa" maxlength="140"></div>
         <div class="grid2"><div class="field"><label for="at-d">Data</label><input id="at-d" type="date" data-ch="data" value="${esc(d.data)}"></div>
           <div class="field"><label for="at-h">Horário</label><input id="at-h" type="time" data-ch="hora" value="${esc(d.hora)}"></div></div>
@@ -163,16 +199,28 @@ export function abrirAta(id) {
         rel: () => relatorioAta({ ...d, presentes: [...pres] }),
         fechar: () => closeSheet(),
         del: () => { closeSheet(); update((s2) => { s2.atas = s2.atas.filter((a) => a.id !== id); }); toast('Ata excluída'); },
-        save: () => {
-          const assunto = String(d.assunto || '').trim();
-          if (!assunto) { toast('Escreva a pauta'); return; }
-          const dados = { assunto, data: d.data, hora: d.hora, loja: d.loja, presentes: [...pres].filter((pid) => equipe(d.loja).some((p) => p.id === pid)), convidados: String(d.convidados || '').trim(), texto: d.texto || '' };
-          update((s2) => { if (ex) Object.assign(s2.atas.find((a) => a.id === id), dados); else s2.atas.push({ ...dados, id: uid(), reuniaoId: '', criado: today() }); });
-          closeSheet(); toast(ex ? 'Ata salva' : 'Ata criada');
-        }
+        // guarda o que foi mudado antes de assinar, para a pessoa ler e assinar a versão atual
+        assinar: () => {
+          if (!salvar()) return;
+          assinarAta(id, () => { const a = get().atas.find((x) => x.id === id); d.assinaturas = a.assinaturas; d.convidados = a.convidados; a.presentes.forEach((p) => pres.add(p)); renderSheet(); });
+        },
+        tirarAss: (x) => {
+          if (tirar !== x.id) { tirar = x.id; renderSheet(); return; }
+          tirar = ''; d.assinaturas = d.assinaturas.filter((y) => y.id !== x.id);
+          update((s2) => { const a = s2.atas.find((y) => y.id === id); if (a) a.assinaturas = (a.assinaturas || []).filter((y) => y.id !== x.id); });
+          renderSheet(); toast('Assinatura removida');
+        },
+        save: () => { if (!salvar()) return; closeSheet(); toast(ex ? 'Ata salva' : 'Ata criada'); }
       }
     };
   });
+  function salvar() {
+    const assunto = String(d.assunto || '').trim();
+    if (!assunto) { toast('Escreva a pauta'); return false; }
+    const dados = { assunto, data: d.data, hora: d.hora, loja: d.loja, presentes: [...pres].filter((pid) => equipe(d.loja).some((p) => p.id === pid)), convidados: String(d.convidados || '').trim(), texto: d.texto || '' };
+    update((s2) => { if (ex) Object.assign(s2.atas.find((a) => a.id === id), dados); else s2.atas.push({ ...dados, id: uid(), reuniaoId: '', criado: today() }); });
+    return true;
+  }
   setTimeout(() => { if (!ex) document.getElementById('at-a')?.focus(); }, 60);
 }
 
@@ -215,8 +263,9 @@ function relatorioAta(a) {
   const nomes = (xs) => xs.map((p) => esc(p.n) + (lojaDe(a) === 'Ambas' ? ' <small>(' + esc(p.loja) + ')</small>' : '')).join(', ');
   const html = `<h2>Presentes (${pres.length})</h2><p>${nomes(pres) || '—'}${a.convidados ? '<br>Outros: ' + esc(a.convidados) : ''}</p>
     ${aus.length ? `<h2>Ausentes (${aus.length})</h2><p>${nomes(aus)}</p>` : ''}
-    <h2>Registro</h2><div class="md">${renderMd(a.texto || '') || '<p>—</p>'}</div>`;
-  const txt = `*Ata · ${a.assunto}*\n${sub}\n\nPresentes: ${pres.map((p) => p.n).join(', ') || '—'}${a.convidados ? '\nOutros: ' + a.convidados : ''}${aus.length ? '\nAusentes: ' + aus.map((p) => p.n).join(', ') : ''}\n\n${a.texto || ''}`;
+    <h2>Registro</h2><div class="md">${renderMd(a.texto || '') || '<p>—</p>'}</div>
+    ${(a.assinaturas || []).length ? `<h2>Assinaturas (${a.assinaturas.length})</h2><div class="rel-ass">${a.assinaturas.map((x) => `<div>${assinaturaSvg(x)}<b>${esc(x.nome)}</b><small>Assinou em ${quandoAssinou(x)}</small>${mudouDepois(a, x) ? '<small>Ata alterada depois desta assinatura</small>' : ''}</div>`).join('')}</div>` : ''}`;
+  const txt = `*Ata · ${a.assunto}*\n${sub}\n\nPresentes: ${pres.map((p) => p.n).join(', ') || '—'}${a.convidados ? '\nOutros: ' + a.convidados : ''}${aus.length ? '\nAusentes: ' + aus.map((p) => p.n).join(', ') : ''}\n\n${a.texto || ''}${(a.assinaturas || []).length ? '\n\nAssinaturas:\n' + a.assinaturas.map((x) => x.nome + ' · ' + quandoAssinou(x)).join('\n') : ''}`;
   relatorio('Ata · ' + a.assunto, sub, html, txt);
 }
 

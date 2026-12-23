@@ -2135,3 +2135,35 @@ body.prd-arrastando, body.prd-arrastando * { cursor: grabbing !important; }
 .atl-dl dd { margin: 0; line-height: 1.4; overflow-wrap: anywhere; }
 .atl-pauta { font-weight: 600; }
 .atl-nd { color: #9ca3af; }
+
+/* atas: assinatura com o dedo */
+.atl-ass { color: #6b7280; font-size: 11px; }
+.ass-sec { border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
+.ass-l { display: flex; align-items: center; gap: 10px; padding: 8px 0 0; }
+.ass-l .ass-img { width: 92px; height: 44px; flex-shrink: 0; background: #fff; border: 1px solid #d9dce0; border-radius: 6px; padding: 3px; }
+.ass-l b { display: block; font-size: 13px; }
+.ass-l small { display: block; font-size: 11px; color: var(--dim); }
+.ass-l small.ass-av { color: var(--red); }
+#assinar { position: fixed; inset: 0; z-index: 420; background: #fff; color: #1f2328; overflow: auto; }
+.ass-box { min-height: 100%; max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; padding: calc(10px + var(--safe-t)) 16px calc(14px + var(--safe-b)); box-sizing: border-box; }
+.ass-topo { display: flex; align-items: center; justify-content: space-between; font-size: 14px; }
+.ass-b { min-height: 40px; padding: 0 6px; background: none; border: 0; color: #2F6FDB; font: inherit; font-size: 14px; cursor: pointer; }
+.ass-ata { font-size: 13px; line-height: 1.45; max-height: 26vh; min-height: 60px; flex-shrink: 0; overflow: auto; border: 1px solid #e3e5e8; border-radius: 10px; padding: 9px 11px; overflow-wrap: anywhere; }
+.ass-ata small { display: block; font-size: 11px; color: #6b7280; }
+.ass-ata .md { color: #1f2328; }
+.ass-quem > span { display: block; font-size: 11px; color: #6b7280; margin-bottom: 5px; }
+.ass-ps { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 7px; max-height: 118px; overflow: auto; }
+.ass-ps button { min-height: 34px; padding: 0 12px; border: 1px solid #d0d4da; border-radius: 999px; background: #fff; color: #1f2328; font: inherit; font-size: 13px; cursor: pointer; }
+.ass-ps button[aria-pressed="true"] { background: #2F6FDB; border-color: #2F6FDB; color: #fff; }
+.ass-quem input { width: 100%; box-sizing: border-box; min-height: 40px; border: 1px solid #d0d4da; border-radius: 8px; background: #fff; color: #1f2328; padding: 6px 10px; font: inherit; font-size: 16px; }
+.ass-quem input::placeholder { color: #8b919a; }
+.ass-area { position: relative; flex: 1 0 190px; border: 1.5px dashed #b8bcc2; border-radius: 12px; background: #fff; touch-action: none; user-select: none; -webkit-user-select: none; cursor: crosshair; overflow: hidden; }
+.ass-area svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.ass-area i { position: absolute; left: 8%; right: 8%; bottom: 24%; border-bottom: 1px solid #d9dce0; pointer-events: none; }
+.ass-dica { position: absolute; left: 0; right: 0; bottom: calc(24% - 24px); text-align: center; font-size: 12px; color: #6b7280; pointer-events: none; }
+.ass-ok { min-height: 46px; flex-shrink: 0; border: 0; border-radius: 10px; background: #2F6FDB; color: #fff; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+.rel-ass { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 18px 24px; margin-top: 10px; }
+.rel-ass > div { break-inside: avoid; text-align: center; font-size: 13px; }
+.rel-ass .ass-img { display: block; width: 100%; height: 70px; border-bottom: 1px solid #1D1D1F; margin-bottom: 4px; }
+.rel-ass b, .rel-ass small { display: block; }
+body:has(#assinar) #toast { z-index: 430; }
