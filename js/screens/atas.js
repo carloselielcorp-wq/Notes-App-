@@ -120,8 +120,8 @@ function assinarAta(id, fixo) {
   const lista = orientados(a);
   telaAssinar({
     ata: a, fixo, quando: [quando(a.data, a.hora), localTxt(a)].join(' · '),
-    // "Outra pessoa": quem da equipe ainda não está na lista
-    pessoas: equipe(lojaDe(a)).filter((p) => !lista.some((q) => q.id === p.id)).map((p) => ({ id: p.id, nome: p.n })), assinaram: lista.filter((p) => p.ass).map((p) => p.nome),
+    // para marcar: primeiro quem falta assinar, depois o resto da equipe
+    pessoas: [...lista.filter((p) => !p.ass), ...equipe(lojaDe(a)).filter((p) => !lista.some((q) => q.id === p.id)).map((p) => ({ id: p.id, nome: p.n }))], assinaram: lista.filter((p) => p.ass).map((p) => p.nome),
     salvar: (x) => {
       // nome digitado igual ao de alguém marcado: vale como a assinatura dessa pessoa
       const p = !x.pessoaId && lista.find((q) => q.nome.toLowerCase() === x.nome.toLowerCase()); if (p) { x.pessoaId = p.id; x.nome = p.nome; }
@@ -149,18 +149,19 @@ export function verAta(id, irAssinar) {
         <div class="va-h"><b>Assinaturas</b><span>${ps.length ? n + ' de ' + ps.length : ''}</span></div>
         ${ps.map((p, i) => (p.ass ? `<div class="va-p">${assinaturaSvg(p.ass)}<div class="grow"><b>${esc(p.nome)}</b><small>${quandoAssinou(p.ass)}</small>${mudouDepois(a, p.ass) ? '<small class="ass-av">Ata alterada depois</small>' : ''}</div><span class="va-ok">${icon('check', 16)}</span></div>`
           : `<div class="va-p"><div class="grow"><b>${esc(p.nome)}</b><small>Falta assinar</small></div><button class="va-b" data-a="assinar" data-i="${i}">Assinar</button></div>`)).join('')}
-        <button class="va-mais" data-a="outra">${icon('plus', 16)} ${ps.length ? 'Outra pessoa vai assinar' : 'Assinar'}</button>
-        <div class="va-r"><button class="btn" data-a="editar">${icon('pencil', 15)} Editar</button><button class="btn" data-a="rel">${icon('doc', 15)} Imprimir</button></div></div>`,
+        <div class="va-r"><button class="btn" data-a="editar">${icon('pencil', 15)} Editar</button><button class="btn" data-a="rel">${icon('doc', 15)} Imprimir</button></div>
+        <div class="va-pe"><button class="btn" data-a="sair">Fechar</button><button class="va-ass" data-a="outra">${icon('pencil', 18)} Assinar</button></div></div>`,
       on: {
         assinar: (d) => { const p = ps[Number(d.i)]; if (p) assinarAta(id, { id: p.id, nome: p.nome }); },
         outra: () => assinarAta(id, null),
+        sair: () => closeSheet(),
         editar: () => abrirAta(id),
         rel: () => relatorioAta(a)
       }
     };
   });
   const sh = document.getElementById('sheet'); sh.scrollTop = 0;
-  if (irAssinar) sh.querySelector('.va-h').scrollIntoView();
+  if (irAssinar) assinarAta(id, null);
 }
 
 function telaAtas(s) {

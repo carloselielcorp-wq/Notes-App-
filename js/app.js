@@ -1,7 +1,7 @@
 import { load, get, onChange, update, salvandoQuieto } from './store.js';
 import { initPasta, aoMudarPasta, statusPasta } from './pasta.js';
 import { prepararComputador, iniciarComputador, aoMudarComputador, statusComputador, foiAtualizado } from './computador.js';
-import { setRefresh, setScreen, setDrawer, setChrome, openDrawer, closeDrawer, installEvents, renderSheet, openSheet, closeSheet, icon, toast } from './ui.js';
+import { setRefresh, setScreen, setDrawer, setChrome, openDrawer, closeDrawer, installEvents, renderSheet, openSheet, closeSheet, icon, toast, sheetOpen, temEspera } from './ui.js';
 import { initBusca, abrirBusca } from './busca.js';
 import { initJanela } from './janela.js';
 import { avisoFeito, avisoAmanha } from './avisos.js';
@@ -328,11 +328,14 @@ async function boot() {
     if ('serviceWorker' in navigator) navigator.serviceWorker.getRegistrations().then((rs) => rs.forEach((r) => r.unregister())).catch(() => {});
     if (foiAtualizado()) toast('App atualizado');
   } else if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    // versão nova instalada: recarrega sozinho, assim que não houver nada aberto ou sendo digitado
+    let primeira = !navigator.serviceWorker.controller; // na 1ª abertura não há o que trocar
+    const ocupado = () => { const a = document.activeElement; return sheetOpen() || temEspera() || document.querySelector('#assinar, #relatorio') || (a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))); };
+    const aplicar = () => { if (ocupado()) setTimeout(aplicar, 1500); else location.reload(); };
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (primeira) { primeira = false; return; } aplicar(); });
     navigator.serviceWorker.register('sw.js').then((reg) => {
-      reg.addEventListener('updatefound', () => {
-        const nw = reg.installing;
-        nw && nw.addEventListener('statechange', () => { if (nw.state === 'installed' && navigator.serviceWorker.controller) toast('Nova versão instalada. Feche e abra o app para usar.'); });
-      });
+      // o iPhone deixa o app aberto por dias: ao voltar para ele, procura versão nova
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
     }).catch(() => {});
   }
 }
