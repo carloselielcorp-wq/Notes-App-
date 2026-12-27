@@ -15,7 +15,7 @@ function porNaRotina(st, i, t) {
   if (naRotina(st, i, t)) return false;
   const c = classify(t);
   if (c.newCat && !st.cats[c.newCat[0]]) st.cats[c.newCat[0]] = [c.newCat[1], nextColor(), 'ia'];
-  st.recurring.push({ id: uid(), kind: 'weekly', t: t.charAt(0).toUpperCase() + t.slice(1), cat: c.cat, loja: 'Ambas', pts: 7, time: '', imp: false, on: true, cal: false, days: [true, true, true, true, true, true, true], wday: i, mday: '1' });
+  st.recurring.push({ id: uid(), desde: today(), kind: 'weekly', t: t.charAt(0).toUpperCase() + t.slice(1), cat: c.cat, loja: 'Ambas', pts: 7, time: '', imp: false, on: true, cal: false, days: [true, true, true, true, true, true, true], wday: i, mday: '1' });
   return true;
 }
 function mexer(i, fn) {

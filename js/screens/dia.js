@@ -7,12 +7,13 @@ import { perguntasParaSugerir, colocarPerguntaNoDia } from './atas.js';
 import { header, icon, refresh, bar, pctColor, openSheet, closeSheet, renderSheet, toast, tabs, toastAcao, destacar, aoDeslizar } from '../ui.js';
 import { occurrences, toggleRec, recLevel, toggleTodo, todoLevel, fbPending, maintStatus, extStatus, weekStats, addLog, removeLog } from '../logic.js';
 import { PRIO, classify, nextColor } from '../ai.js';
-import { today, addDays, weekStart, longDate, br, esc, uid, norm, diffDays, monthKey, monthLen, dow, DOW_SHORT, DOW_FULL, monthName, nowTime } from '../util.js';
+import { today, addDays, weekStart, longDate, br, esc, uid, norm, diffDays, monthKey, monthLen, addMonths, dow, DOW_SHORT, DOW_FULL, monthName, nowTime } from '../util.js';
 import { todoRow, sortTodos, menuTarefa } from './todo.js';
 import { openTask } from './tasksheet.js';
+import { freqHtml, marcarFreq, abrirFreq } from '../frequencia.js';
 import { eventsBetween, TYPES, openEvent, abrirFesta, ckEvento, confirmarAconteceu, podeConfirmar } from './agenda.js';
 
-const ui = { dia: null, sug: [], rec: 'daily', feitas: false, lojasSel: [] };
+const ui = { dia: null, sug: [], rec: 'daily', feitas: false, lojasSel: [], fqModo: 'semana', fqOff: 0, fqDia: '' };
 const celular = () => matchMedia('(max-width: 620px)').matches;
 const saud = () => { const h = new Date().getHours(); return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'; };
 // Atividades recorrentes do período de D: diárias (o dia), semanais (a semana) e mensais (o mês)
@@ -290,6 +291,7 @@ export function render() {
 
   // ---------- Atividades: Diárias (do dia), Semanais (da semana) e Mensais (do mês) ----------
   const at = atividades(D);
+  if (ui.fqDia !== D) { ui.fqDia = D; ui.fqOff = 0; } // trocou o dia: a frequência volta para o período dele
   const K = { daily: ['Diárias', 'hoje', 'no dia'], weekly: ['Semanais', 'na semana', 'na semana'], monthly: ['Mensais', 'no mês', 'no mês'] };
   const lista = at[ui.rec];
   const feitasK = lista.filter((o) => o.done).length;
@@ -305,7 +307,8 @@ export function render() {
         ${lista.length ? `<span class="small">${feitasK} de ${lista.length} ${K[ui.rec][1]}</span>` : ''}<a class="small" href="#/tarefas">configurar</a></div>
       ${tabs(['daily', 'weekly', 'monthly'].map((k) => { const n = at[k].filter((o) => !o.done).length; const a = k === 'daily' ? 0 : at[k].filter(recAtrasada).length; return { v: k, label: K[k][0] + (n ? ' · ' + n : ' ✓') + (a ? ' (' + a + ' atrasada' + (a > 1 ? 's' : '') + ')' : ''), on: ui.rec === k, ok: !n }; }), 'recTab')}
       ${ui.rec === 'monthly' && lista.length ? `<div class="mb8">${bar((feitasK / lista.length) * 100, pctColor((feitasK / lista.length) * 100), 4)}</div>` : ''}
-      <div class="tlist">${lista.filter((o) => !o.done).map(ativRow).join('') || `<div class="empty">${lista.length ? 'Tudo feito ' + K[ui.rec][1] + ' ✓' : 'Nenhuma atividade ' + K[ui.rec][0].toLowerCase().replace(/s$/, '') + ' ' + K[ui.rec][2] + '.'}</div>`}
+      ${ui.rec !== 'monthly' ? freqHtml(ui.rec, D, ui.fqModo, ui.fqOff) : ''}
+      <div class="tlist">${ui.rec !== 'monthly' ? '' : lista.filter((o) => !o.done).map(ativRow).join('') || `<div class="empty">${lista.length ? 'Tudo feito ' + K[ui.rec][1] + ' ✓' : 'Nenhuma atividade ' + K[ui.rec][0].toLowerCase().replace(/s$/, '') + ' ' + K[ui.rec][2] + '.'}</div>`}
         <label class="tl tl-add">${icon('plus', 16)}<input id="nova-diaria" data-enter="novaDiaria" placeholder="${esc(ph)}" autocomplete="off" maxlength="120" aria-label="${esc(ph)}"></label></div></section>`;
 
   // últimos dias encerrados
@@ -356,7 +359,11 @@ export function render() {
       abrirComp: (d) => (d.src === 'eventos' ? abrirFesta(d.id) : openEvent(d.id)),
       evOk: (d) => confirmarAconteceu(d.src, d.id, d.d),
       rec: (d) => { const p = periodo(D); const o = occurrences(p.ws < p.ms ? p.ws : p.ms, p.we > p.me ? p.we : p.me).find((x) => x.key === d.k); if (o) toggleRec(o.r, o.due); },
-      recTab: (d) => { ui.rec = d.v; refresh(); },
+      recTab: (d) => { ui.rec = d.v; ui.fqOff = 0; refresh(); },
+      fqModo: (d) => { ui.fqModo = d.v; ui.fqOff = 0; refresh(); },
+      fqNav: (d) => { ui.fqOff += Number(d.n); refresh(); },
+      fqMarca: (d) => marcarFreq(d.id, d.d),
+      fqAbrir: (d) => abrirFreq(d.id, monthKey(ui.fqModo === 'mes' ? addMonths(monthKey(D), ui.fqOff) + '-01' : addDays(D, ui.fqOff * 7))),
       incluirNoDia: (v) => { if (!String(v || '').trim()) return; incluirTexto(v, D, lojaNova); setTimeout(() => document.getElementById('incluir-dia')?.focus({ preventScroll: true }), 30); },
       incluirBtn: () => { const el = document.getElementById('incluir-dia'); const v = el ? el.value : ''; if (!String(v || '').trim()) { el?.focus(); return; } incluirTexto(v, D, lojaNova); setTimeout(() => document.getElementById('incluir-dia')?.focus({ preventScroll: true }), 30); },
       lojaInc: (d) => {
@@ -405,7 +412,7 @@ function criarDiaria(v, kind = 'daily', D = today()) {
   const t = txt.charAt(0).toUpperCase() + txt.slice(1);
   update((st) => {
     if (c.newCat && !st.cats[c.newCat[0]]) st.cats[c.newCat[0]] = [c.newCat[1], nextColor(), 'ia'];
-    st.recurring.push({ id: uid(), kind, t, cat: c.cat, loja: 'Ambas', pts: kind === 'daily' ? 5 : 7, time, imp: false, on: true, cal: false, days: [true, true, true, true, true, true, true], wday: dow(D), mday: String(Math.min(28, Number(D.slice(8)))) });
+    st.recurring.push({ id: uid(), desde: D < today() ? D : today(), kind, t, cat: c.cat, loja: 'Ambas', pts: kind === 'daily' ? 5 : 7, time, imp: false, on: true, cal: false, days: [true, true, true, true, true, true, true], wday: dow(D), mday: String(Math.min(28, Number(D.slice(8)))) });
   });
   toast(kind === 'daily' ? 'Atividade diária criada: ' + t : kind === 'weekly' ? 'Atividade semanal (toda ' + DOW_FULL[dow(D)] + ') criada: ' + t : 'Atividade mensal (todo dia ' + Math.min(28, Number(D.slice(8))) + ') criada: ' + t);
   setTimeout(() => document.getElementById('nova-diaria')?.focus(), 30);

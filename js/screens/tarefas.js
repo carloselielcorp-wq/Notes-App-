@@ -236,7 +236,7 @@ export function render() {
 function openRec(id, kind) {
   const s = get();
   const ex = id ? s.recurring.find((r) => r.id === id) : null;
-  const d = ex ? JSON.parse(JSON.stringify(ex)) : { id: uid(), kind, t: '', cat: 'geral', loja: 'Ambas', pts: 5, time: '', imp: false, on: true, cal: false, days: [true, true, true, true, true, true, true], wday: 0, mday: '1' };
+  const d = ex ? JSON.parse(JSON.stringify(ex)) : { id: uid(), desde: today(), kind, t: '', cat: 'geral', loja: 'Ambas', pts: 5, time: '', imp: false, on: true, cal: false, days: [true, true, true, true, true, true, true], wday: 0, mday: '1' };
   openSheet(() => {
     const cats = allCats();
     return {
