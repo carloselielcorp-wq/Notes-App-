@@ -458,7 +458,9 @@ async function importarPlanilha(fl, mk, sem) {
   const pos = Object.fromEntries(Object.entries(COLS).map(([k, nomes]) => [k, cab.findIndex((c) => nomes.includes(c))]));
   const pega = (l, k) => (pos[k] >= 0 ? l[pos[k]] : '');
   const chaveNf = (v) => String(v ?? '').trim().replace(/^0+(?=\d)/, ''); // o nº da nota é a referência
-  const ja = new Set(listaOc().map((x) => chaveNf(x.nf)).filter(Boolean));
+  const ja = new Map(); listaOc().forEach((x) => { const k = chaveNf(x.nf); if (k) ja.set(k, [...(ja.get(k) || []), x]); });
+  // nota já cadastrada com esse nº: a do mesmo CNPJ (ou sem CNPJ para comparar); de outro fornecedor não pode ser remanejada
+  const mesmoForn = (x, r) => { const a = soDig(x.cnpj), b = soDig(r.cnpj); return !a || !b || a === b; };
   const regs = linhas.slice(hi + 1).map((l) => {
     const forn = String(pega(l, 'forn') || '').trim(), nf = String(pega(l, 'nf') ?? '').trim(), cnpj = fmtCnpj(pega(l, 'cnpj'));
     const v = pega(l, 'valor');
@@ -466,46 +468,70 @@ async function importarPlanilha(fl, mk, sem) {
   }).filter((r) => (r.forn || r.nf) && !/^total/i.test(r.forn) && !/^total/i.test(String(r.nf)));
   if (!regs.length) { toast('A planilha não tem notas'); return; }
   const vistos = new Set();
-  regs.forEach((r, i) => { const k = chaveNf(r.nf); r.i = i; r.dup = !!k && (ja.has(k) || vistos.has(k)); if (k) vistos.add(k); r.on = !r.dup; });
-  if (regs.every((r) => r.dup)) { toast('Todas as notas desta planilha já estão no app'); return; }
+  regs.forEach((r, i) => { const k = chaveNf(r.nf); r.i = i; const rep = !!k && vistos.has(k), xs = (k && !rep && ja.get(k)) || [];
+    r.dup = rep || xs.length > 0; r.on = !r.dup; r.mv = false;
+    r.ex = xs.find((x) => soDig(x.cnpj) && soDig(x.cnpj) === soDig(r.cnpj)) || xs.find((x) => mesmoForn(x, r)) || null;
+    r.pq = rep ? 'repetida na planilha' : xs.length && !r.ex ? 'nº já usado por ' + (xs[0].forn || 'outro fornecedor') : '';
+    if (k) vistos.add(k);
+  });
+  if (regs.every((r) => r.dup && !(r.ex && foraDaJanela(r.ex, mk, sem || 0)))) { toast('Todas as notas desta planilha já estão ' + (sem ? 'na semana ' + sem : 'no app')); return; }
   abrirImportacao(regs, fl.name, mk, sem);
 }
+const foraDaJanela = (x, mes, sem) => mesDe(x) !== mes || semNota(x) !== sem;
+const nomeJanela = (mes, sem, ref) => (sem ? 'Semana ' + sem : 'Mês todo') + (mes !== ref ? ' de ' + monthName(mes).toLowerCase() : '');
 function abrirImportacao(regs, nomeArq, mk, sem) {
   const mapa = { ...(get().settings?.filialLoja || {}) };
-  const filiais = [...new Set(regs.map((r) => r.filial))];
+  const filiais = [...new Set(regs.filter((r) => !r.dup).map((r) => r.filial))];
   filiais.forEach((f) => { if (!mapa[f]) mapa[f] = ui.loja !== 'Todos' ? ui.loja : (filiais.length === 1 ? LOJAS[0] : 'Geral'); });
   const d = { mes: mk, sem: sem || 0 };
+  // marcar uma nota não volta as listas para o topo
+  const redesenhar = () => { const ls = () => [...document.querySelectorAll('#sheet .imp-l')], y = ls().map((l) => l.scrollTop); renderSheet(); ls().forEach((l, i) => { l.scrollTop = y[i] || 0; }); };
   const lojaNome = (v) => (v === 'Geral' ? 'Geral / sem loja' : v);
   openSheet(() => {
     const sel = regs.filter((r) => r.on);
+    // já estão no app em outra semana: dá para remanejar para a janela escolhida
+    const fora = regs.filter((r) => r.ex && foraDaJanela(r.ex, d.mes, d.sem)), mover = fora.filter((r) => r.mv);
+    const aqui = regs.filter((r) => !fora.includes(r)), novas = regs.filter((r) => !r.dup).length;
+    const dest = nomeJanela(d.mes, d.sem, mk), todas = fora.length > 0 && mover.length === fora.length;
+    const linha = (r, on, acao, sub) => `<button type="button" class="imp-r ${on ? 'on' : ''}" data-a="${acao}" data-i="${r.i}" aria-pressed="${on}">
+            <span class="imp-ck">${on ? icon('check', 14) : ''}</span>
+            <span class="grow"><b>${esc(r.forn || '—')}</b><small>NF ${esc(r.nf || '—')}${sub}</small></span>
+            <span class="imp-v">${r.valor ? brl(r.valor) : '—'}</span></button>`;
+    const art = (n) => (n ? 'a' : 'o'); // a Semana 5 / o Mês todo
+    const nt = (n) => n + (n === 1 ? ' nota' : ' notas');
     return {
       html: `<div class="sheet-t">Importar notas · ${regs.length}</div>
         <div class="tiny">${esc(nomeArq)}</div>
         ${filiais.map((f) => `<div class="field"><span class="lbl">${f ? 'Filial ' + esc(f) + ' é a loja' : 'Loja'}</span>${chips([...LOJAS, 'Geral'].map((v) => ({ v, label: lojaNome(v), on: mapa[f] === v })).map((c) => ({ ...c, v: f + '¦' + c.v })), 'impLj')}</div>`).join('')}
         ${janelaCampo(d, 'Colocar na semana')}
-        <div class="field"><span class="lbl">Notas · ${sel.length} de ${regs.length} marcadas${regs.some((r) => r.dup) ? ` · ${regs.filter((r) => r.dup).length} já estão no app` : ""}</span>
-          <div class="imp-l">${regs.map((r) => `<button type="button" class="imp-r ${r.on ? 'on' : ''}" data-a="impTog" data-i="${r.i}" aria-pressed="${r.on}">
-            <span class="imp-ck">${r.on ? icon('check', 14) : ''}</span>
-            <span class="grow"><b>${esc(r.forn || '—')}</b><small>NF ${esc(r.nf || '—')}${r.emissao ? ' · ' + br(r.emissao) : ''}${r.cnpj ? ' · ' + esc(r.cnpj) : ''}${r.dup ? ' · <em>já está no app · não será importada</em>' : ''}</small></span>
-            <span class="imp-v">${r.valor ? brl(r.valor) : '—'}</span></button>`).join('')}</div></div>
-        <div class="actions"><button class="btn primary" data-a="impOk">Importar ${sel.length} ${sel.length === 1 ? 'nota' : 'notas'}</button></div>`,
+        ${fora.length ? `<div class="field"><span class="lbl">Já estão em outra semana · ${mover.length} de ${fora.length} para remanejar</span>
+          <button type="button" class="btn block mb8" data-a="impMvTodas" aria-pressed="${todas}">${todas ? 'Deixar todas onde estão' : `Remanejar ${fora.length === 1 ? 'a nota' : 'todas'} para ${art(d.sem)} ${dest}`}</button>
+          <div class="imp-l">${fora.map((r) => { const de = nomeJanela(mesDe(r.ex), semNota(r.ex), d.mes); return linha(r, r.mv, 'impMv', ` · ${esc(lojaNome(r.ex.loja || 'Geral'))} · <em>${r.mv ? `${de} → ${dest}` : `está n${art(semNota(r.ex))} ${de}`}</em>`); }).join('')}</div></div>` : ''}
+        ${aqui.length ? `<div class="field"><span class="lbl">Notas novas · ${sel.length} de ${novas} marcadas${aqui.length > novas ? ` · ${aqui.length - novas} não ${aqui.length - novas === 1 ? 'entra' : 'entram'}` : ''}</span>
+          <div class="imp-l">${aqui.map((r) => linha(r, r.on, 'impTog', `${r.emissao ? ' · ' + br(r.emissao) : ''}${r.cnpj ? ' · ' + esc(r.cnpj) : ''}${r.dup ? ` · <em>${esc(r.pq || 'já está nesta semana')} · não será importada</em>` : ''}`)).join('')}</div></div>` : ''}
+        <div class="actions"><button class="btn primary" data-a="impOk">${mover.length ? (sel.length ? `Importar ${sel.length} e remanejar ${mover.length}` : `Remanejar ${nt(mover.length)}`) : `Importar ${nt(sel.length)}`}</button></div>`,
       on: {
         impLj: (x) => { const [f, v] = x.v.split('¦'); mapa[f] = v; renderSheet(); },
-        impTog: (ds) => { const r = regs[ds.i]; if (r.dup) { toast('Essa nota já está no app'); return; } r.on = !r.on; renderSheet(); },
+        impTog: (ds) => { const r = regs[ds.i]; if (r.dup) { toast(r.pq ? 'Não entra: ' + r.pq : 'Essa nota já está nesta semana'); return; } r.on = !r.on; redesenhar(); },
+        impMv: (ds) => { const r = regs[ds.i]; r.mv = !r.mv; redesenhar(); },
+        impMvTodas: () => { fora.forEach((r) => { r.mv = !todas; }); renderSheet(); },
         ...janelaOn(d),
         impOk: () => {
-          const xs = regs.filter((r) => r.on); if (!xs.length) { toast('Marque ao menos uma nota'); return; }
+          const xs = sel; if (!xs.length && !mover.length) { toast('Marque ao menos uma nota'); return; }
+          const ids = new Set(mover.map((r) => r.ex.id));
           update((s) => {
             s.ocs = s.ocs || []; s.settings = s.settings || {};
             s.settings.filialLoja = { ...(s.settings.filialLoja || {}), ...mapa };
             s.fornOc = { ...fornecedoresDe(s) };
+            // remanejar só troca a semana: status, OC, códigos, anexo e loja ficam como estão
+            s.ocs.forEach((y) => { if (ids.has(y.id)) Object.assign(y, { mes: d.mes, sem: d.sem, prazo: prazoDe(d.mes, d.sem) }); });
             xs.forEach((r) => {
               const campos = { forn: r.forn, cnpj: r.cnpj, num: '', nf: r.nf, emissao: r.emissao, valor: r.valor || '', itens: [], anexo: null, loja: mapa[r.filial] || 'Geral', mes: d.mes, sem: d.sem, prazo: prazoDe(d.mes, d.sem), obs: '' };
               juntarForn(s.fornOc, campos);
               s.ocs.push({ id: uid(), tipo: 'OC', status: 'aguardando', ...campos, entrada: '', criado: today() });
             });
           });
-          closeSheet(); toast(xs.length + (xs.length === 1 ? ' nota importada' : ' notas importadas'));
+          closeSheet(); toast([xs.length ? nt(xs.length) + (xs.length === 1 ? ' importada' : ' importadas') : '', mover.length ? nt(mover.length) + (mover.length === 1 ? ' remanejada' : ' remanejadas') + ` para ${art(d.sem)} ${dest}` : ''].filter(Boolean).join(' · '));
         }
       }
     };
