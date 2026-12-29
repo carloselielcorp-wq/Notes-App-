@@ -1937,7 +1937,7 @@ a.lnk-card { display: block; color: inherit; text-decoration: none; }
 .ocx-st.no { background: #FDECEC; color: #B42335; border-color: #F3B8BF; }
 .ocx-st:hover { filter: brightness(1.05); }
 .ocx-t .ocx-sc { white-space: nowrap; }
-.ocx-stm { margin-top: 5px; }
+.ocx-stm { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 8px 6px; }
 .ocx-stm .ocx-st { font-size: 11px; padding: 3px 8px; }
 /* sugestões de código (discretas) */
 .sug-w { position: relative; }
