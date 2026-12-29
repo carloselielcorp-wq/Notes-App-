@@ -10,7 +10,7 @@ const EX = ['Dia de contagem', 'Dia de manutenção', 'Dia de compras', 'Dia de 
 
 const dias = (s) => { const p = s.prioridades || []; return NOMES.map((_, i) => ({ tema: (p[i] && p[i].tema) || '', itens: (p[i] && p[i].itens) || [] })); };
 // rotina = atividade semanal (Configurações › Semanais) no mesmo dia da semana
-const naRotina = (s, i, t) => (s.recurring || []).some((r) => r.kind === 'weekly' && r.on && Number(r.wday) === i && norm(r.t) === norm(t));
+const naRotina = (s, i, t) => (s.recurring || []).some((r) => r.kind === 'weekly' && r.on && !r.flex && Number(r.wday) === i && norm(r.t) === norm(t));
 function porNaRotina(st, i, t) {
   if (naRotina(st, i, t)) return false;
   const c = classify(t);

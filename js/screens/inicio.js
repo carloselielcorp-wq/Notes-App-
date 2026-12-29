@@ -23,7 +23,7 @@ export function latestInd(name) {
 function recMeta(o) {
   const r = o.r;
   if (r.kind === 'daily') return r.time || '';
-  if (r.kind === 'weekly') return (o.due < today() ? 'Atrasada · ' : '') + DOW_FULL[r.wday] + (r.time ? ' · ' + r.time.toLowerCase() : '');
+  if (r.kind === 'weekly') return (o.due < today() ? 'Atrasada · ' : '') + (r.flex ? 'Na semana' : DOW_FULL[r.wday]) + (r.time ? ' · ' + r.time.toLowerCase() : '');
   return (o.due < today() ? 'Atrasada · ' : '') + 'Dia ' + br(o.due) + (r.time ? ' · ' + r.time.toLowerCase() : '');
 }
 

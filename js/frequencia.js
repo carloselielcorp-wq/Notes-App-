@@ -1,99 +1,125 @@
-// Controle de frequência das atividades diárias e semanais: um quadradinho por vez que a atividade era para ser feita,
-// verde quando foi feita. Usa os mesmos registros de sempre (recDone), então o que já foi marcado aparece aqui.
+// Marcação das rotinas (diárias, semanais e mensais), usada no painel Rotinas e no cartão Atividades do Início.
+// Feito fica em recDone (os registros de sempre); "não fiz" e "folga" ficam em recEst.
+// O X vermelho de quem passou do dia sem preencher não é gravado: é calculado, então dá para corrigir depois.
 import { get, update } from './store.js';
-import { icon, openSheet, closeSheet, renderSheet, pctColor } from './ui.js';
+import { icon, pctColor, openSheet, closeSheet } from './ui.js';
 import { occurrences, recLevel, addLog, removeLog } from './logic.js';
-import { today, nowTime, addDays, addMonths, weekStart, monthKey, monthLen, monthName, dow, br, esc, DOW_SHORT, DOW_FULL } from './util.js';
+import { today, nowTime, addDays, weekStart, monthKey, dow, br, esc, DOW_SHORT, DOW_FULL } from './util.js';
 
-const INI = ['S', 'T', 'Q', 'Q', 'S', 'S', 'D'];
-const fimMes = (mk) => mk + '-' + String(monthLen(mk)).padStart(2, '0');
-// a contagem começa quando a atividade (ou o app) passou a existir; antes disso o quadradinho não conta como falta
-const conta = (o) => o.done || (o.due <= today() && o.due >= (get().createdAt || '') && o.due >= (o.r.desde || ''));
-// diária: só até hoje; semanal: dá para adiantar dentro da semana atual
-const liberada = (o) => o.done || (o.r.kind === 'weekly' ? weekStart(o.due) <= weekStart(today()) : o.due <= today());
+// ---------- Situação ----------
+// a contagem começa quando a rotina (ou o app) passou a existir; antes disso o dia em branco não é falta
+const valia = (o) => o.due >= (get().createdAt || '') && o.due >= (o.r.desde || '');
+// 'feito' | 'nao' | 'folga' | 'falta' (passou do dia sem preencher) | '' (em branco)
+export const situacao = (o) => o.est || (o.due < today() && valia(o) ? 'falta' : '');
+// diária: até hoje; semanal e mensal: dá para adiantar dentro da semana ou do mês atual
+const liberada = (o) => o.done || (o.r.kind === 'daily' ? o.due <= today() : o.r.kind === 'weekly' ? weekStart(o.due) <= weekStart(today()) : monthKey(o.due) <= monthKey(today()));
+const NOME = { feito: 'feito', nao: 'não fiz', folga: 'folga', falta: 'não preenchido no dia', '': 'em branco' };
 
-export function marcarFreq(id, due) {
-  const o = occurrences(due, due).find((x) => x.r.id === id);
-  if (!o || !liberada(o)) return;
-  // marcar um dia que já passou registra naquele dia, sem hora (não vira "feita hoje")
-  const antes = due < today() && (o.r.kind === 'daily' || weekStart(due) < weekStart(today()));
-  const quando = { date: antes ? due : today(), time: antes ? '' : nowTime() };
-  update((s) => {
-    if (s.recDone[o.key]) { delete s.recDone[o.key]; removeLog(s, 'rec:' + o.key); return; }
+// Conformidade: feitas ÷ (feitas + não feitas). Folga e o que ainda está no prazo não entram.
+export function conformidade(l) {
+  const st = l.map(situacao);
+  const f = st.filter((x) => x === 'feito').length, n = f + st.filter((x) => x === 'nao' || x === 'falta').length;
+  return { f, n, folgas: st.filter((x) => x === 'folga').length, pct: n ? Math.round((f / n) * 100) : null };
+}
+
+// ---------- Marcar ----------
+function gravar(s, o, est) {
+  s.recEst = s.recEst || {};
+  delete s.recEst[o.key];
+  if (est === 'feito') {
+    if (s.recDone[o.key]) return;
+    // marcar um período que já passou registra naquele dia, sem hora (não vira "feita hoje")
+    const t = today(), k = o.r.kind;
+    const antes = o.due < t && (k === 'daily' || (k === 'weekly' ? weekStart(o.due) < weekStart(t) : monthKey(o.due) < monthKey(t)));
+    const quando = { date: antes ? o.due : t, time: antes ? '' : nowTime() };
     s.recDone[o.key] = quando;
-    addLog(s, { id: 'rec:' + o.key, title: o.r.t, cat: o.r.cat, pts: o.r.pts, src: 'rec', due, kind: o.r.kind, recId: id, level: recLevel(o.r, due), ...quando });
-  });
-}
-
-function quadrado(o, txt = '') {
-  if (!o) return '<i class="fq-v"></i>';
-  const t = today(), cls = ['fq-q', o.done && 'on', o.due === t && 'hoje', !o.done && !conta(o) && 'fut'].filter(Boolean).join(' ');
-  return `<button class="${cls}" data-a="fqMarca" data-id="${o.r.id}" data-d="${o.due}" aria-pressed="${o.done}" ${liberada(o) ? '' : 'disabled'}
-    aria-label="${esc(o.r.t)}, ${DOW_FULL[dow(o.due)]} ${br(o.due)}${o.done ? ', feita' : ''}" title="${DOW_SHORT[dow(o.due)]} ${br(o.due)}${o.done ? ' · feita' : ''}">${txt || (o.done ? icon('check', 12, 'stroke-width="3"') : '')}</button>`;
-}
-
-function periodo(modo, D, off) {
-  if (modo === 'mes') { const mk = addMonths(monthKey(D), off); return { a: mk + '-01', b: fimMes(mk), nome: monthName(mk) + (mk.slice(0, 4) === today().slice(0, 4) ? '' : ' ' + mk.slice(0, 4)) }; }
-  const a = addDays(weekStart(D), off * 7), b = addDays(a, 6);
-  return { a, b, nome: (a.slice(5, 7) === b.slice(5, 7) ? a.slice(8) : br(a)) + ' a ' + br(b) };
-}
-const placar = (l) => { const c = l.filter(conta); return [c.filter((o) => o.done).length, c.length]; };
-
-// kind: 'daily' | 'weekly' · modo: 'semana' | 'mes' · off: quantos períodos para trás a partir do dia D
-export function freqHtml(kind, D, modo, off) {
-  const p = periodo(modo, D, off), t = today(), mes = modo === 'mes';
-  const occ = occurrences(p.a, p.b, kind);
-  const rs = [...new Set(occ.map((o) => o.r))];
-  const doDia = new Set(occ.filter((o) => o.due === D).map((o) => o.r.id));
-  rs.sort((x, y) => (kind === 'weekly' ? x.wday - y.wday : doDia.has(y.id) - doDia.has(x.id))); // diárias: primeiro as que são do dia escolhido
-  // colunas: dias da semana, dias do mês ou semanas do mês (semanais no mês)
-  let cols, cab;
-  if (mes && kind === 'weekly') {
-    cols = []; for (let w = weekStart(p.a); w <= p.b; w = addDays(w, 7)) cols.push([w, addDays(w, 6)]);
-    cab = cols.map((c, i) => [(i + 1) + 'ª', t >= c[0] && t <= c[1]]);
-  } else {
-    cols = []; for (let d = p.a; d <= p.b; d = addDays(d, 1)) cols.push([d, d]);
-    cab = cols.map((c, i) => [mes ? (i % 7 === 0 ? String(i + 1) : '') : INI[i], c[0] === t]);
+    addLog(s, { id: 'rec:' + o.key, title: o.r.t, cat: o.r.cat, pts: o.r.pts, src: 'rec', due: o.due, kind: k, recId: o.r.id, level: recLevel(o.r, o.due), ...quando });
+    return;
   }
-  const fino = mes && kind === 'daily'; // mês das diárias: quadradinhos pequenos, a linha abre o calendário para marcar
-  const [f, n] = placar(occ), pct = n ? Math.round((f / n) * 100) : null;
-  const linha = (r) => {
-    const l = occ.filter((o) => o.r === r), [a, b] = placar(l);
-    const atr = kind === 'weekly' && !off && l.find((o) => !o.done && o.due < t && conta(o) && o.due >= weekStart(D));
-    const info = [kind === 'weekly' ? DOW_SHORT[r.wday] : '', r.time || ''].filter(Boolean).join(' · ');
-    const cel = cols.map(([de, ate]) => { const o = l.find((x) => x.due >= de && x.due <= ate); return fino ? (o ? `<i class="fq-q ${o.done ? 'on' : conta(o) ? '' : 'fut'} ${o.due === t ? 'hoje' : ''}"></i>` : '<i class="fq-v"></i>') : quadrado(o); }).join('');
-    return `<div class="fq-l"><button class="fq-n" data-a="fqAbrir" data-id="${r.id}" title="Ver o calendário desta atividade"><span>${esc(r.t)}</span><small>${atr ? '<em>Atrasada</em> · ' : ''}${info ? esc(info) + ' · ' : ''}${a} de ${b}</small></button>
-      ${fino ? `<button class="fq-g" data-a="fqAbrir" data-id="${r.id}" aria-label="${esc(r.t)}: ${a} de ${b}. Abrir o calendário">${cel}</button>` : `<div class="fq-g">${cel}</div>`}</div>`;
-  };
-  return `<div class="fq ${mes ? 'mes' : 'sem'} ${fino ? 'fino' : ''}" style="--n:${cols.length}">
-      <div class="fq-top"><div class="fq-m" role="group" aria-label="Período">${[['semana', 'Semana'], ['mes', 'Mês']].map(([v, l]) => `<button class="${modo === v ? 'on' : ''}" data-a="fqModo" data-v="${v}" aria-pressed="${modo === v}">${l}</button>`).join('')}</div>
-        <button class="ds-nav" data-a="fqNav" data-n="-1" aria-label="Período anterior">${icon('back', 13)}</button><b class="fq-p">${esc(p.nome)}</b>
-        <button class="ds-nav" data-a="fqNav" data-n="1" aria-label="Próximo período" ${p.b >= t ? 'disabled' : ''}>${icon('next', 13)}</button>
-        ${pct === null ? '' : `<span class="fq-pct"><b style="color:${pctColor(pct)}">${pct}%</b> ${f} de ${n}</span>`}</div>
-      ${rs.length ? `<div class="fq-l fq-cab" aria-hidden="true"><span></span><div class="fq-g">${cab.map(([x, h]) => `<span class="${h ? 'hoje' : ''}">${x}</span>`).join('')}</div></div>${rs.map(linha).join('')}` : `<div class="empty">Nenhuma atividade ${kind === 'daily' ? 'diária' : 'semanal'} neste período.</div>`}</div>`;
+  if (s.recDone[o.key]) { delete s.recDone[o.key]; removeLog(s, 'rec:' + o.key); }
+  if (est) s.recEst[o.key] = est;
+}
+const marcar = (o, est) => update((s) => gravar(s, o, est));
+
+// Cada toque passa para a próxima opção: em branco → feito → não fiz → folga → em branco
+export function tocar(id, due) {
+  const o = occurrences(due, due, null, true).find((x) => x.r.id === id);
+  if (!o) return;
+  const st = situacao(o), diaria = o.r.kind === 'daily';
+  if (st === 'folga') { if (diaria) perguntarFolga(due, o); else marcar(o, ''); return; }
+  if (!liberada(o)) { if (diaria) perguntarFolga(due, o); else marcar(o, 'folga'); return; } // ainda não chegou: só dá para programar folga
+  if (st === 'feito') marcar(o, 'nao');
+  else if (st === 'nao') { if (diaria) perguntarFolga(due, o); else marcar(o, 'folga'); }
+  else marcar(o, 'feito');
 }
 
-// Calendário do mês de uma atividade, com quadradinhos grandes para marcar ou corrigir
-export function abrirFreq(id, mk0) {
-  let mk = mk0 || monthKey(today());
-  openSheet(() => {
-    const r = get().recurring.find((x) => x.id === id); if (!r) return null;
-    const l = occurrences(mk + '-01', fimMes(mk)).filter((o) => o.r.id === id), [a, b] = placar(l);
-    const dias = Array.from({ length: monthLen(mk) }, (_, i) => {
-      const o = l.find((x) => Number(x.due.slice(8)) === i + 1);
-      return o ? quadrado(o, String(i + 1)) : `<i class="fq-v">${i + 1}</i>`;
-    }).join('');
-    return {
-      html: `<div class="sheet-t">${esc(r.t)}</div>
-        <div class="fq-top"><button class="ds-nav" data-a="nav" data-n="-1" aria-label="Mês anterior">${icon('back', 13)}</button><b class="fq-p">${monthName(mk)} ${mk.slice(0, 4)}</b><button class="ds-nav" data-a="nav" data-n="1" aria-label="Próximo mês" ${mk >= monthKey(today()) ? 'disabled' : ''}>${icon('next', 13)}</button>
-          <span class="fq-pct">${b ? `<b style="color:${pctColor((a / b) * 100)}">${Math.round((a / b) * 100)}%</b> ${a} de ${b}` : ''}</span></div>
-        <div class="fq-cal">${INI.map((x) => `<span>${x}</span>`).join('')}${'<span></span>'.repeat(dow(mk + '-01'))}${dias}</div>
-        <div class="actions"><button class="btn" data-a="fim">Fechar</button></div>`,
-      on: {
-        nav: (d) => { mk = addMonths(mk, Number(d.n)); renderSheet(); },
-        fqMarca: (d) => { marcarFreq(d.id, d.d); renderSheet(); },
-        fim: () => closeSheet()
-      }
-    };
-  });
+// Folga vale para a coluna inteira (todas as diárias do dia) ou só para uma rotina: pergunta antes de mudar.
+export function perguntarFolga(d, o = null) {
+  const dia = occurrences(d, d, 'daily', true).filter((x) => !x.done);
+  const emFolga = dia.filter((x) => x.est === 'folga');
+  const tirar = o ? o.est === 'folga' : dia.length > 0 && emFolga.length === dia.length;
+  const quando = `${DOW_FULL[dow(d)]}, ${br(d)}`;
+  if (tirar && o && emFolga.length === 1) { marcar(o, ''); return; }
+  const feitas = occurrences(d, d, 'daily').filter((x) => x.done).length;
+  const todos = (est, l) => { update((s) => l.forEach((x) => gravar(s, x, est))); closeSheet(); };
+  openSheet(() => ({
+    html: `<div class="sheet-t">${tirar ? 'Tirar a folga' : 'Folga'} · ${quando}</div>
+      <div class="small mb8" style="line-height:1.5">${tirar ? 'A folga sai do dia inteiro ou só desta rotina?' : o ? 'A folga vale para o dia inteiro ou só para esta rotina?' : 'Marcar folga em todas as rotinas diárias deste dia?'}${!tirar && feitas ? ' O que já está feito continua feito.' : ''}</div>
+      <div class="bj-ops"><button class="btn primary" data-a="dia">${tirar ? 'Tirar do dia inteiro' : 'Dia inteiro'}</button>
+        ${o ? `<button class="btn" data-a="uma">Só “${esc(o.r.t)}”</button>` : ''}
+        ${o && !tirar && o.est === 'nao' ? `<button class="btn" data-a="limpar">${situacao({ ...o, est: '' }) === 'falta' ? 'Não é folga: manter como não fiz' : 'Não é folga: deixar em branco'}</button>` : ''}
+        <button class="btn" data-a="cancelar">Cancelar</button></div>`,
+    on: {
+      dia: () => todos(tirar ? '' : 'folga', tirar ? emFolga : dia),
+      uma: () => todos(tirar ? '' : 'folga', [o]),
+      limpar: () => todos('', [o]),
+      cancelar: () => closeSheet()
+    }
+  }));
+}
+
+// ---------- Desenho ----------
+export const marca = (st, n = 12) => (st === 'feito' ? icon('check', n, 'stroke-width="3.2"') : st === 'nao' || st === 'falta' ? icon('x', n, 'stroke-width="3"') : st === 'folga' ? 'F' : '');
+const attrs = (o, quando) => `data-a="rotMarca" data-id="${o.r.id}" data-d="${o.due}" aria-label="${esc(o.r.t)}, ${quando}: ${NOME[situacao(o)]}" title="${quando} · ${NOME[situacao(o)]}"`;
+
+// um dia de uma diária
+export function celula(o, d) {
+  const c = ['bj-c', d === today() ? 'hoje' : '', dow(d) > 4 ? 'fds' : ''].join(' ');
+  if (!o) return `<i class="${c}"></i>`;
+  const st = situacao(o);
+  return `<button class="${c}" ${attrs(o, DOW_SHORT[dow(d)] + ' ' + br(d))}><span class="bj-q ${st} ${!st && d > today() ? 'fut' : ''}">${marca(st)}</span></button>`;
+}
+// semanal ou mensal: uma faixa só, como uma coluna mesclada, ocupando "span" dias
+export function faixa(o, span, texto) {
+  const st = situacao(o), sem = o.r.kind === 'weekly';
+  const quando = sem ? `semana de ${br(weekStart(o.due))} a ${br(addDays(weekStart(o.due), 6))}` : 'mês ' + o.due.slice(5, 7);
+  return `<button class="bj-f" style="grid-column:span ${span}" ${attrs(o, quando)}><span class="bj-b ${st} ${!st && !liberada(o) ? 'fut' : ''}"><span class="bj-r">${marca(st)}${texto ? `<em>${texto}</em>` : ''}</span></span></button>`;
+}
+
+// ---------- Cartão Atividades do Início: sempre por semana ----------
+// kind: 'daily' | 'weekly' · off: quantas semanas para trás ou para a frente a partir do dia D
+export function freqHtml(kind, D, off) {
+  const t = today(), ini = addDays(weekStart(D), off * 7), fim = addDays(ini, 6), atual = weekStart(t);
+  const dias = Array.from({ length: 7 }, (_, i) => addDays(ini, i));
+  const nome = ini === atual ? 'Esta semana' : ini === addDays(atual, -7) ? 'Semana passada' : br(ini) + ' a ' + br(fim);
+  const occ = occurrences(ini, fim, kind, true);
+  const rs = [...new Set(occ.map((o) => o.r))];
+  if (kind === 'weekly') occ.sort((x, y) => x.due.localeCompare(y.due)), rs.sort((x, y) => occ.findIndex((o) => o.r === x) - occ.findIndex((o) => o.r === y));
+  const g = conformidade(occ);
+  const linha = (r) => {
+    const l = occ.filter((o) => o.r === r), c = conformidade(l);
+    const info = [r.time ? esc(r.time) : '', kind === 'daily' && c.n ? `${c.f} de ${c.n}` : '', kind === 'weekly' && !r.flex ? 'até ' + DOW_FULL[dow(l[0].due)] : ''].filter(Boolean).join(' · ');
+    return `<div class="fq-l"><div class="fq-n"><span>${esc(r.t)}</span>${info ? `<small>${info}</small>` : ''}</div>${kind === 'weekly' ? faixa(l[0], 7, '') : dias.map((d) => celula(l.find((o) => o.due === d), d)).join('')}</div>`;
+  };
+  // diárias: primeiro as que são do dia escolhido, depois as dos outros dias da semana
+  const doDia = kind === 'daily' && !off ? rs.filter((r) => occ.some((o) => o.r === r && o.due === D)) : rs;
+  const outras = rs.filter((r) => !doDia.includes(r));
+  return `<div class="fq">
+      <div class="fq-top"><button class="ds-nav" data-a="fqNav" data-n="-1" aria-label="Semana anterior" title="Semana anterior">${icon('back', 12)}</button>
+        <b class="fq-p" aria-live="polite">${nome}</b>
+        <button class="ds-nav" data-a="fqNav" data-n="1" aria-label="Próxima semana" title="Próxima semana" ${ini >= atual ? 'disabled' : ''}>${icon('next', 12)}</button>
+        ${off ? '<button class="lnk fq-volta" data-a="fqVolta">Voltar</button>' : ''}
+        ${g.pct === null ? '' : `<span class="fq-pct">${g.f} de ${g.n} · <b style="color:${pctColor(g.pct)}">${g.pct}%</b></span>`}</div>
+      ${rs.length ? `<div class="fq-l fq-cab" aria-hidden="true"><span></span>${dias.map((d) => `<span class="fq-d ${d === t ? 'hoje' : ''}">${d === t ? 'hoje' : DOW_SHORT[dow(d)]}<b>${Number(d.slice(8))}</b></span>`).join('')}</div>
+      ${doDia.map(linha).join('')}${outras.length ? `${doDia.length ? '<div class="fq-sec">Outros dias da semana</div>' : ''}${outras.map(linha).join('')}` : ''}` : `<div class="empty">Nenhuma atividade ${kind === 'daily' ? 'diária' : 'semanal'} nesta semana.</div>`}</div>`;
 }

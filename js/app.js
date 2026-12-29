@@ -31,6 +31,7 @@ import * as avisosTela from './screens/avisos.js';
 import * as perfil from './screens/perfil.js';
 import * as prioridades from './screens/prioridades.js';
 import * as emissoes from './screens/emissoes.js';
+import * as rotinas from './screens/rotinas.js';
 
 const ROUTES = {
   inicio: dia.render, // a tela inicial é o Meu dia
@@ -39,6 +40,7 @@ const ROUTES = {
   perfil: perfil.render,
   prioridades: prioridades.render,
   emissoes: emissoes.render,
+  rotinas: rotinas.render,
   todo: todo.render,
   notas: notas.render,
   dia: dia.render,
@@ -83,15 +85,15 @@ function render() {
 }
 
 // Cor do ícone de cada tela na lista
-const COR = { inicio: '#E8A317', painel: '#6440E8', agenda: '#2F6BFF', todo: '#F97316', compras: '#2F8A4E', extras: '#0EA5A4', notas: '#0284C7', semanas: '#0EA5A4', pessoas: '#EC4899', manutencao: '#F59E0B', documentos: '#6366F1', checklist: '#0D9488', folgas: '#E11D48', atas: '#7C3AED', cronograma: '#0891B2', avisos: '#EF4444', perfil: '#64748B', prioridades: '#4F8BF0', emissoes: '#0F9D8F' };
+const COR = { inicio: '#E8A317', rotinas: '#2DA04E', painel: '#6440E8', agenda: '#2F6BFF', todo: '#F97316', compras: '#2F8A4E', extras: '#0EA5A4', notas: '#0284C7', semanas: '#0EA5A4', pessoas: '#EC4899', manutencao: '#F59E0B', documentos: '#6366F1', checklist: '#0D9488', folgas: '#E11D48', atas: '#7C3AED', cronograma: '#0891B2', avisos: '#EF4444', perfil: '#64748B', prioridades: '#4F8BF0', emissoes: '#0F9D8F' };
 const PESSOAS = ['pessoas', 'passaporte', 'ape', 'feedbacks'];
 // Nome da tela no topo (celular)
-const TITULO = { inicio: 'Início', dia: 'Início', painel: 'Painel', agenda: 'Agenda', extras: 'Extras', todo: 'To Do', compras: 'Compras', notas: 'Notas', atas: 'Atas', pessoas: 'Pessoas', folgas: 'Folgas', semanas: 'Semanas', manutencao: 'Manutenção', checklist: 'Checklist', documentos: 'Documentos', tarefas: 'Configurações', cronograma: 'Cronograma', avisos: 'Avisos', perfil: 'Perfil', prioridades: 'Prioridades', emissoes: 'Emissões de notas' };
+const TITULO = { inicio: 'Início', rotinas: 'Rotinas', dia: 'Início', painel: 'Painel', agenda: 'Agenda', extras: 'Extras', todo: 'To Do', compras: 'Compras', notas: 'Notas', atas: 'Atas', pessoas: 'Pessoas', folgas: 'Folgas', semanas: 'Semanas', manutencao: 'Manutenção', checklist: 'Checklist', documentos: 'Documentos', tarefas: 'Configurações', cronograma: 'Cronograma', avisos: 'Avisos', perfil: 'Perfil', prioridades: 'Prioridades', emissoes: 'Emissões de notas' };
 // Navegação em lista (barra lateral no computador, menu ☰ no celular)
 // Itens do menu: [ícone, nome, contador]. "#Nome" é um título de seção.
 // A ordem é sua: clique e arraste os itens (fica salva em settings.ordemMenu).
 // (Extras e Indicadores saíram do menu a pedido; as telas e os dados continuam no app.)
-const MENU_PADRAO = ['inicio', 'prioridades', 'cronograma', 'painel', 'avisos', 'agenda', 'todo', 'compras', 'emissoes', 'notas', 'atas', 'pessoas', 'folgas', 'semanas', '#Operação', 'manutencao', 'checklist', 'documentos'];
+const MENU_PADRAO = ['inicio', 'rotinas', 'prioridades', 'cronograma', 'painel', 'avisos', 'agenda', 'todo', 'compras', 'emissoes', 'notas', 'atas', 'pessoas', 'folgas', 'semanas', '#Operação', 'manutencao', 'checklist', 'documentos'];
 function ordemMenu() {
   const salva = ((get().settings || {}).ordemMenu || []).filter((k) => MENU_PADRAO.includes(k));
   // itens novos entram logo depois do item que vem antes deles na ordem padrão
@@ -108,6 +110,7 @@ function navHTML(r, gaveta) {
   const pend = get().todos.filter((t) => !t.done).length;
   const MENU = {
     inicio: ['home', 'Início', () => n(dia.pendentesHoje())],
+    rotinas: ['checklist', 'Rotinas'],
     painel: ['grid', 'Painel'],
     agenda: ['cal', 'Agenda'],
     extras: ['clock', 'Extras', () => n(agendaX.extrasAPagar(), true)],
@@ -323,6 +326,13 @@ async function boot() {
   // ao voltar para o app num novo dia, mostra os avisos de novo
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { compras.gerarRecorrentes(); render(); avisos(); } });
   setInterval(() => compras.gerarRecorrentes(), 30 * 60 * 1000); // e de meia em meia hora, com o app aberto
+  // virou o dia com o app aberto: redesenha (o que ficou em branco ontem vira X), sem atrapalhar quem está digitando
+  let diaTela = today();
+  setInterval(() => {
+    const a = document.activeElement;
+    if (today() === diaTela || sheetOpen() || temEspera() || (a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)))) return;
+    diaTela = today(); render();
+  }, 60 * 1000);
   if (pc) {
     // No app do computador os arquivos vêm sempre da pasta: sem cache offline, atualização na hora.
     if ('serviceWorker' in navigator) navigator.serviceWorker.getRegistrations().then((rs) => rs.forEach((r) => r.unregister())).catch(() => {});

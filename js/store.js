@@ -41,6 +41,7 @@ export function defaults() {
       rec('monthly', 'Emissão de todas as notas de eventos', 'notas', 8, { mday: 'last', time: 'Até 18h', imp: true })
     ],
     recDone: {},
+    recEst: {}, // rotinas que não foram feitas ou em folga: { 'idDaRotina|AAAA-MM-DD': 'nao' | 'folga' }
     agenda: [],
     people: [],
     team: { 'Parnamirim': [], 'Lagoa Mall': [] },

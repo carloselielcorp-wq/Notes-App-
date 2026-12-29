@@ -1,6 +1,7 @@
 import { get, update, exportJSON, importJSON, addSample, resetAll, LOJAS } from '../store.js';
 import { header, icon, tabs, chips, sw, refresh, openSheet, closeSheet, renderSheet, toast } from '../ui.js';
 import { allCats, catOf } from '../ai.js';
+import { diaSemanal, remarcarSemanal } from '../logic.js';
 import { esc, uid, DOW_SHORT, DOW_FULL, today } from '../util.js';
 import { APP_VERSION } from '../version.js';
 import { modoComputador, statusComputador } from '../computador.js';
@@ -10,12 +11,13 @@ import { pastaSuportada, statusPasta, conectarPasta, reativarPasta, salvarAgora,
 
 const ui = { tab: 'daily' };
 const KIND = { daily: 'Diárias', weekly: 'Semanais', monthly: 'Mensais' };
+const UMA = { daily: 'diária', weekly: 'semanal', monthly: 'mensal' };
 
 export const mdayLabel = (m) => (m === 'last' ? 'Último dia do mês' : m === 'lastfri' ? 'Última sexta-feira do mês' : 'Dia ' + m);
 function recMeta(r) {
   const p = [];
   if (r.kind === 'daily') p.push(r.days.every(Boolean) ? 'Todos os dias' : r.days.map((on, i) => (on ? DOW_SHORT[i] : '')).filter(Boolean).join(', '));
-  if (r.kind === 'weekly') p.push('Toda ' + DOW_FULL[r.wday]);
+  if (r.kind === 'weekly') p.push(r.flex ? 'Qualquer dia da semana' : 'Toda ' + DOW_FULL[r.wday]);
   if (r.kind === 'monthly') p.push(mdayLabel(r.mday));
   if (r.time) p.push(r.time);
   if (r.imp) p.push('aviso');
@@ -139,7 +141,7 @@ export function render() {
       ${list.map((r) => `<div class="item ${r.on ? '' : 'done'}"><span class="dot" style="background:${catOf(r.cat)[1]}"></span>
         <button class="main" data-a="edit" data-id="${r.id}"><div class="ttl" style="${r.on ? '' : 'text-decoration:none'}">${esc(r.t)}</div><div class="meta">${esc(recMeta(r))}</div></button>
         ${sw(r.on, 'onoff', (r.on ? 'Desativar ' : 'Ativar ') + r.t, `data-id="${r.id}"`)}</div>`).join('') || '<div class="empty">Nenhuma tarefa aqui.</div>'}
-      <button class="add" data-a="new">${icon('plus', 18)} Nova tarefa ${KIND[ui.tab].toLowerCase().slice(0, -1)}</button></section>
+      <button class="add" data-a="new">${icon('plus', 18)} Nova tarefa ${UMA[ui.tab]}</button></section>
       <section class="card small" style="line-height:1.5">A cor de prioridade de cada ocorrência é julgada pela IA pelo texto e pelo prazo (quanto mais perto do prazo, mais alta). Tarefas com "aviso" aparecem nos Avisos do dia.</section>`;
   } else {
     const reqs = s.requests;
@@ -233,17 +235,17 @@ export function render() {
   };
 }
 
-function openRec(id, kind) {
+export function openRec(id, kind) {
   const s = get();
   const ex = id ? s.recurring.find((r) => r.id === id) : null;
-  const d = ex ? JSON.parse(JSON.stringify(ex)) : { id: uid(), desde: today(), kind, t: '', cat: 'geral', loja: 'Ambas', pts: 5, time: '', imp: false, on: true, cal: false, days: [true, true, true, true, true, true, true], wday: 0, mday: '1' };
+  const d = ex ? JSON.parse(JSON.stringify(ex)) : { id: uid(), desde: today(), kind, t: '', cat: 'geral', loja: 'Ambas', pts: 5, time: '', imp: false, on: true, cal: false, days: [true, true, true, true, true, true, true], wday: 0, flex: kind === 'weekly', mday: kind === 'monthly' ? 'last' : '1' };
   openSheet(() => {
     const cats = allCats();
     return {
-      html: `<div class="sheet-t">${ex ? 'Editar' : 'Nova'} tarefa ${KIND[d.kind].toLowerCase().slice(0, -1)}</div>
+      html: `<div class="sheet-t">${ex ? 'Editar' : 'Nova'} tarefa ${UMA[d.kind]}</div>
         <div class="field"><input data-in="t" value="${esc(d.t)}" placeholder="Nome da tarefa" maxlength="120"></div>
         ${d.kind === 'daily' ? `<div class="field"><span class="lbl">Dias</span>${chips(DOW_SHORT.map((x, i) => ({ v: String(i), label: x, on: d.days[i] })), 'day')}</div>` : ''}
-        ${d.kind === 'weekly' ? `<div class="field"><span class="lbl">Dia da semana</span>${chips(DOW_SHORT.map((x, i) => ({ v: String(i), label: x, on: d.wday === i })), 'wday')}</div>` : ''}
+        ${d.kind === 'weekly' ? `<div class="field"><span class="lbl">Dia da semana</span>${chips([{ v: 'flex', label: 'Sem dia específico', on: !!d.flex }, ...DOW_SHORT.map((x, i) => ({ v: String(i), label: x, on: !d.flex && d.wday === i }))], 'wday')}</div>` : ''}
         ${d.kind === 'monthly' ? `<div class="field"><label for="md">Quando</label><select id="md" data-ch="mday">${Array.from({ length: 28 }, (_, i) => String(i + 1)).concat(['last', 'lastfri']).map((m) => `<option value="${m}" ${d.mday === m ? 'selected' : ''}>${mdayLabel(m)}</option>`).join('')}</select></div>` : ''}
         <div class="field"><label for="tm">Horário limite</label><input id="tm" data-in="time" value="${esc(d.time)}" placeholder="Ex.: Até 10h"></div>
         <div class="field"><span class="lbl">Categoria</span>${chips(Object.entries(cats).map(([k, v]) => ({ v: k, label: v[0], color: v[1], on: d.cat === k })), 'cat')}</div>
@@ -254,7 +256,7 @@ function openRec(id, kind) {
       on: {
         t: (v) => { d.t = v; }, time: (v) => { d.time = v; }, mday: (v) => { d.mday = v; },
         day: (x) => { d.days[Number(x.v)] = !d.days[Number(x.v)]; renderSheet(); },
-        wday: (x) => { d.wday = Number(x.v); renderSheet(); },
+        wday: (x) => { d.flex = x.v === 'flex'; if (!d.flex) d.wday = Number(x.v); renderSheet(); },
         pts: (x) => { d.pts = Number(x.v); renderSheet(); },
         cat: (x) => { d.cat = x.v; renderSheet(); },
         loja: (x) => { d.loja = x.v; renderSheet(); },
@@ -264,7 +266,7 @@ function openRec(id, kind) {
         save: () => {
           if (!d.t.trim()) { toast('Escreva o nome'); return; }
           d.t = d.t.trim();
-          update((s2) => { if (ex) Object.assign(s2.recurring.find((r) => r.id === id), d); else s2.recurring.push(d); });
+          update((s2) => { if (ex && d.kind === 'weekly' && diaSemanal(ex) !== diaSemanal(d)) remarcarSemanal(s2, id, diaSemanal(d)); if (ex) Object.assign(s2.recurring.find((r) => r.id === id), d); else s2.recurring.push(d); });
           closeSheet(); toast('Salvo');
         }
       }

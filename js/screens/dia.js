@@ -7,13 +7,13 @@ import { perguntasParaSugerir, colocarPerguntaNoDia } from './atas.js';
 import { header, icon, refresh, bar, pctColor, openSheet, closeSheet, renderSheet, toast, tabs, toastAcao, destacar, aoDeslizar } from '../ui.js';
 import { occurrences, toggleRec, recLevel, toggleTodo, todoLevel, fbPending, maintStatus, extStatus, weekStats, addLog, removeLog } from '../logic.js';
 import { PRIO, classify, nextColor } from '../ai.js';
-import { today, addDays, weekStart, longDate, br, esc, uid, norm, diffDays, monthKey, monthLen, addMonths, dow, DOW_SHORT, DOW_FULL, monthName, nowTime } from '../util.js';
+import { today, addDays, weekStart, longDate, br, esc, uid, norm, diffDays, monthKey, monthLen, dow, DOW_SHORT, DOW_FULL, monthName, nowTime } from '../util.js';
 import { todoRow, sortTodos, menuTarefa } from './todo.js';
 import { openTask } from './tasksheet.js';
-import { freqHtml, marcarFreq, abrirFreq } from '../frequencia.js';
+import { freqHtml, tocar } from '../frequencia.js';
 import { eventsBetween, TYPES, openEvent, abrirFesta, ckEvento, confirmarAconteceu, podeConfirmar } from './agenda.js';
 
-const ui = { dia: null, sug: [], rec: 'daily', feitas: false, lojasSel: [], fqModo: 'semana', fqOff: 0, fqDia: '' };
+const ui = { dia: null, sug: [], rec: 'daily', feitas: false, lojasSel: [], fqOff: 0, fqDia: '' };
 const celular = () => matchMedia('(max-width: 620px)').matches;
 const saud = () => { const h = new Date().getHours(); return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'; };
 // Atividades recorrentes do período de D: diárias (o dia), semanais (a semana) e mensais (o mês)
@@ -120,7 +120,7 @@ export function itensDoDia(D) {
 }
 // "Janela da semana": tarefas sem dia definido, para remanejar durante a semana
 // Atividade atrasada: passou do dia dela, ou o dia dela já foi encerrado (ex.: a semanal de sexta, depois de fechar a sexta)
-export const recAtrasada = (o) => !o.done && (o.due < today() || !!(get().dias || {})[o.due]);
+export const recAtrasada = (o) => !o.done && !o.est && (o.due < today() || !!(get().dias || {})[o.due]);
 // Tarefa da janela da semana fica atrasada quando a semana dela passou
 const janAtrasada = (x) => !x.done && !x.date && x.semana && x.semana < weekStart(today());
 const janela = (D) => get().todos.filter((x) => !x.done && !x.date && x.semana && x.semana <= weekStart(D));
@@ -264,7 +264,7 @@ export function render() {
   const lojasMarcadas = sel.filter((x) => LOJAS.includes(x));
   const lojaNova = lojasMarcadas.length === 1 ? lojasMarcadas[0] : ''; // ao incluir: uma loja marcada = fica nela; senão fica para ambas
   const lojaTab = sel.join(' + ');
-  const recsTodas = it.recs.filter((o) => o.r.kind !== 'daily' && !o.done), tarefasTodas = it.tarefas.filter((x) => !x.done);
+  const recsTodas = it.recs.filter((o) => o.r.kind !== 'daily' && !o.done && !o.est), tarefasTodas = it.tarefas.filter((x) => !x.done);
   // depois de encerrar, o que foi remanejado continua aqui até meia-noite (dá para concluir ainda hoje)
   const remTodas = D === t && fechado && fechado.movidos ? fechado.movidos.map((m) => s.todos.find((x) => x.id === m.id)).filter((x) => x && !x.done) : [];
   const atAtrTodas = D === t ? [].concat(atividades(D).weekly, atividades(D).monthly).filter((o) => recAtrasada(o) && o.due !== D) : [];
@@ -303,11 +303,11 @@ export function render() {
   const ph = ui.rec === 'daily' ? 'Nova atividade diária · ex.: conferir caixa até 18h'
     : ui.rec === 'weekly' ? 'Nova atividade semanal · toda ' + DOW_FULL[dow(D)]
     : 'Nova atividade mensal · todo dia ' + Math.min(28, Number(D.slice(8)));
-  const ativCard = `<section class="card"><div class="card-h"><span class="t">Atividades</span>
-        ${lista.length ? `<span class="small">${feitasK} de ${lista.length} ${K[ui.rec][1]}</span>` : ''}<a class="small" href="#/tarefas">configurar</a></div>
+  const ativCard = `<section class="card ativ"><div class="card-h"><span class="t">Atividades</span>
+        ${lista.length ? `<span class="small">${feitasK} de ${lista.length} ${K[ui.rec][1]}</span>` : ''}<a class="small" href="#/rotinas">ver o mês</a><a class="small" href="#/tarefas">configurar</a></div>
       ${tabs(['daily', 'weekly', 'monthly'].map((k) => { const n = at[k].filter((o) => !o.done).length; const a = k === 'daily' ? 0 : at[k].filter(recAtrasada).length; return { v: k, label: K[k][0] + (n ? ' · ' + n : ' ✓') + (a ? ' (' + a + ' atrasada' + (a > 1 ? 's' : '') + ')' : ''), on: ui.rec === k, ok: !n }; }), 'recTab')}
       ${ui.rec === 'monthly' && lista.length ? `<div class="mb8">${bar((feitasK / lista.length) * 100, pctColor((feitasK / lista.length) * 100), 4)}</div>` : ''}
-      ${ui.rec !== 'monthly' ? freqHtml(ui.rec, D, ui.fqModo, ui.fqOff) : ''}
+      ${ui.rec !== 'monthly' ? freqHtml(ui.rec, D, ui.fqOff) : ''}
       <div class="tlist">${ui.rec !== 'monthly' ? '' : lista.filter((o) => !o.done).map(ativRow).join('') || `<div class="empty">${lista.length ? 'Tudo feito ' + K[ui.rec][1] + ' ✓' : 'Nenhuma atividade ' + K[ui.rec][0].toLowerCase().replace(/s$/, '') + ' ' + K[ui.rec][2] + '.'}</div>`}
         <label class="tl tl-add">${icon('plus', 16)}<input id="nova-diaria" data-enter="novaDiaria" placeholder="${esc(ph)}" autocomplete="off" maxlength="120" aria-label="${esc(ph)}"></label></div></section>`;
 
@@ -360,10 +360,9 @@ export function render() {
       evOk: (d) => confirmarAconteceu(d.src, d.id, d.d),
       rec: (d) => { const p = periodo(D); const o = occurrences(p.ws < p.ms ? p.ws : p.ms, p.we > p.me ? p.we : p.me).find((x) => x.key === d.k); if (o) toggleRec(o.r, o.due); },
       recTab: (d) => { ui.rec = d.v; ui.fqOff = 0; refresh(); },
-      fqModo: (d) => { ui.fqModo = d.v; ui.fqOff = 0; refresh(); },
       fqNav: (d) => { ui.fqOff += Number(d.n); refresh(); },
-      fqMarca: (d) => marcarFreq(d.id, d.d),
-      fqAbrir: (d) => abrirFreq(d.id, monthKey(ui.fqModo === 'mes' ? addMonths(monthKey(D), ui.fqOff) + '-01' : addDays(D, ui.fqOff * 7))),
+      rotMarca: (d) => tocar(d.id, d.d),
+      fqVolta: () => { ui.fqOff = 0; refresh(); },
       incluirNoDia: (v) => { if (!String(v || '').trim()) return; incluirTexto(v, D, lojaNova); setTimeout(() => document.getElementById('incluir-dia')?.focus({ preventScroll: true }), 30); },
       incluirBtn: () => { const el = document.getElementById('incluir-dia'); const v = el ? el.value : ''; if (!String(v || '').trim()) { el?.focus(); return; } incluirTexto(v, D, lojaNova); setTimeout(() => document.getElementById('incluir-dia')?.focus({ preventScroll: true }), 30); },
       lojaInc: (d) => {
@@ -651,6 +650,7 @@ export function fecharSemana(D) {
             if (escR[o.key] !== 'feita') continue;
             conta.feitas++;
             st.recDone[o.key] = { date: today(), time: nowTime() };
+            if (st.recEst) delete st.recEst[o.key];
             addLog(st, { id: 'rec:' + o.key, title: o.r.t, cat: o.r.cat, pts: o.r.pts, src: 'rec', due: o.due, kind: o.r.kind, recId: o.r.id, level: recLevel(o.r, o.due) });
           }
           st.semanas = st.semanas || {};

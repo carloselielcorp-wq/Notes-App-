@@ -57,8 +57,23 @@ export function monthlyDue(r, mk) {
   return mk + '-' + String(n).padStart(2, '0');
 }
 
-// Todas as ocorrências entre a e b (inclusive).
-export function occurrences(a, b, filterKind) {
+// Dia da semana em que a semanal vence. Sem dia específico (r.flex): vale a semana toda, até domingo.
+export const diaSemanal = (r) => (r.flex ? 6 : Number(r.wday) || 0);
+// Trocou o dia da semanal: o que já foi marcado acompanha, dentro da mesma semana.
+export function remarcarSemanal(s, id, novo) {
+  const nova = (due) => addDays(weekStart(due), novo);
+  for (const m of [s.recDone, s.recEst || {}]) {
+    for (const k of Object.keys(m).filter((x) => x.startsWith(id + '|'))) {
+      const nk = id + '|' + nova(k.slice(id.length + 1));
+      if (nk !== k) { const v = m[k]; delete m[k]; m[nk] = v; }
+    }
+  }
+  for (const l of s.log) if (l.src === 'rec' && l.recId === id && l.due) { l.due = nova(l.due); l.id = 'rec:' + id + '|' + l.due; }
+}
+
+// Todas as ocorrências entre a e b (inclusive). Dia de folga não é ocorrência: não pende, não avisa e não conta
+// (só o painel de rotinas pede para ver, com comFolga).
+export function occurrences(a, b, filterKind, comFolga = false) {
   const s = get();
   const out = [];
   for (const r of s.recurring) {
@@ -66,17 +81,17 @@ export function occurrences(a, b, filterKind) {
     if (r.kind === 'daily') {
       for (let d = a; d <= b; d = addDays(d, 1)) if (r.days[dow(d)]) out.push(occ(r, d));
     } else if (r.kind === 'weekly') {
-      for (let w = weekStart(a); w <= b; w = addDays(w, 7)) { const d = addDays(w, r.wday); if (d >= a && d <= b) out.push(occ(r, d)); }
+      for (let w = weekStart(a); w <= b; w = addDays(w, 7)) { const d = addDays(w, diaSemanal(r)); if (d >= a && d <= b) out.push(occ(r, d)); }
     } else {
       for (let mk = monthKey(a); mk <= monthKey(b); mk = addMonths(mk, 1)) { const d = monthlyDue(r, mk); if (d >= a && d <= b) out.push(occ(r, d)); }
     }
   }
-  return out;
+  return comFolga ? out : out.filter((o) => o.est !== 'folga');
 }
 function occ(r, due) {
   const key = r.id + '|' + due;
   const done = get().recDone[key];
-  return { r, due, key, done: !!done, doneAt: done ? done.date : '', doneTime: done ? done.time : '' };
+  return { r, due, key, done: !!done, est: done ? 'feito' : (get().recEst || {})[key] || '', doneAt: done ? done.date : '', doneTime: done ? done.time : '' };
 }
 
 export function toggleRec(r, due, agora = false) {
@@ -84,6 +99,7 @@ export function toggleRec(r, due, agora = false) {
   if (!get().recDone[k] && !agora) { comDesfazer('rec:' + k, `[data-k="${k}"]`, 'concluir', () => toggleRec(r, due, true), 'Atividade concluída'); return; }
   update((s) => {
     const key = r.id + '|' + due;
+    if (s.recEst) delete s.recEst[key];
     if (s.recDone[key]) { delete s.recDone[key]; removeLog(s, 'rec:' + key); }
     else {
       s.recDone[key] = { date: today(), time: nowTime() };
@@ -178,7 +194,7 @@ export function dayAlerts() {
   // avisos que você marcou ("Me avisar amanhã") vêm primeiro
   for (const a of s.avisos || []) if (!a.feito && a.dia <= t) out.push({ title: a.t, sub: '🔔 Você marcou' + (a.origem ? ' · ' + a.origem : ''), level: 'alta', aviso: a.id, rota: a.rota });
   for (const o of occurrences(t, addDays(t, 2))) {
-    if (o.done || !o.r.imp || (o.r.kind === 'daily' && o.due !== t)) continue;
+    if (o.done || o.est || !o.r.imp || (o.r.kind === 'daily' && o.due !== t)) continue;
     out.push({ title: o.r.t, sub: o.due === t ? 'Hoje' + (o.r.time ? ' · ' + o.r.time.toLowerCase() : '') : 'Até ' + o.due.slice(8, 10) + '/' + o.due.slice(5, 7), level: o.due === t ? 'urgente' : 'alta' });
   }
   for (const td of s.todos) {
@@ -239,7 +255,7 @@ export function levelInfo(LEVELS) {
 let statsCache = null, statsKey = '';
 export function stats() {
   const s = get();
-  const key = s.log.length + '|' + Object.keys(s.recDone).length + '|' + Object.keys(s.fb).length + '|' + today() + '|' + JSON.stringify(s.inds).length + '|' + s.maint.length + '|' + s.docsRenewed + '|' + Object.keys(s.missionsDone).length + '|' + s.agenda.length;
+  const key = s.log.length + '|' + Object.keys(s.recDone).length + '|' + JSON.stringify(s.recEst || {}).length + '|' + Object.keys(s.fb).length + '|' + today() + '|' + JSON.stringify(s.inds).length + '|' + s.maint.length + '|' + s.docsRenewed + '|' + Object.keys(s.missionsDone).length + '|' + s.agenda.length;
   if (statsCache && key === statsKey) return statsCache;
   const log = s.log;
   const work = log.filter((l) => l.src === 'todo' || l.src === 'rec');
