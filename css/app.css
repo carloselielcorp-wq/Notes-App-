@@ -2298,3 +2298,111 @@ body:has(#assinar) #toast, body:has(.va) #toast, body:has(.at-form) #toast { bot
   .bj-g { --nome: 118px; --dia: 32px; } .bj-c, .bj-f { min-height: 38px; } .bj-g .bj-q { width: 24px; height: 24px; } .bj-g .bj-b { height: 24px; } .bj-n span { font-size: 11.5px; }
   .bj-ks { gap: 6px; } .bj-k { padding: 8px 9px; } .bj-k > b { font-size: 18px; }
 }
+
+/* ============ Notas no computador: igual ao app Notas do macOS (pastas | lista | nota) ============ */
+.nn-mac { --nn-bg: #FFFFFF; --nn-papel: #FFFFFF; --nn-lado: #ECECEF; --nn-txt: #1D1D1F; --nn-sub: #86868B; --nn-lin: rgba(0,0,0,.1); --nn-cor: #D99F00; --nn-sel: #FFDF7D; --nn-hov: rgba(0,0,0,.05); --nn-pop: #F6F6F7;
+  grid-template-columns: 280px minmax(0, 1fr); font-size: 13px; letter-spacing: 0; }
+[data-theme=dark] .nn-mac { --nn-bg: #1E1E1F; --nn-papel: #1E1E1F; --nn-lado: #2A2A2D; --nn-txt: #F2F2F4; --nn-sub: #98989D; --nn-lin: rgba(255,255,255,.1); --nn-cor: #FFC60A; --nn-sel: #8A680C; --nn-hov: rgba(255,255,255,.07); --nn-pop: #323235; }
+.nn-mac.com-lado { grid-template-columns: 205px 265px minmax(0, 1fr); }
+.nn-mac.so-gal { grid-template-columns: minmax(0, 1fr); }
+.nn-mac.com-lado.so-gal { grid-template-columns: 205px minmax(0, 1fr); }
+#main > .nn-mac > .nn-col { padding: 0; overflow: hidden; }
+.nn-mac .nn-col + .nn-col { border-left: 1px solid var(--nn-lin); }
+/* barra de ferramentas */
+.nn-tb { flex: none; display: flex; align-items: center; gap: 2px; height: 48px; padding: 0 10px; border-bottom: 1px solid var(--nn-lin); }
+.nn-t { flex: none; display: inline-grid; place-items: center; width: 30px; height: 28px; border-radius: 6px; background: none; color: var(--nn-sub); cursor: pointer; }
+.nn-t:hover:not(:disabled), .nn-t.on { background: var(--nn-hov); color: var(--nn-txt); }
+.nn-t:disabled { opacity: .35; cursor: default; }
+.nn-mac .nn-aa-l { font-size: 15px; font-weight: 500; }
+.nn-tt { flex: 1; min-width: 0; padding: 0 4px; line-height: 1.25; }
+.nn-tt b, .nn-tt small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nn-tt b { font-size: 13px; font-weight: 700; }
+.nn-tt small { font-size: 11px; color: var(--nn-sub); }
+.nn-seg { display: flex; }
+.nn-seg .nn-t { width: 26px; }
+.nn-lista:not(.nn-lista-gal) > .nn-tb > .nn-t { width: 26px; }
+.nn-mac .nn-busca { width: 170px; flex: 0 1 170px; min-width: 90px; margin: 0 0 0 8px; padding: 0 8px; height: 28px; border-radius: 7px; background: var(--nn-hov); }
+.nn-mac .nn-busca:focus-within { box-shadow: 0 0 0 3px color-mix(in srgb, var(--nn-cor) 45%, transparent); }
+.nn-mac .nn-busca input { min-width: 0; width: 100%; padding: 0 !important; font-size: 13px; outline: none; }
+/* pastas */
+.nn-lado { background: var(--nn-lado); }
+.nn-lado-r { flex: 1; overflow-y: auto; padding: 10px 10px 8px; }
+.nn-lado-t { font-size: 11px; font-weight: 700; color: var(--nn-sub); padding: 4px 8px 5px; }
+.nn-tags + .nn-lado-t, .nn-f + .nn-lado-t { margin-top: 14px; }
+.nn-f { display: flex; align-items: center; gap: 7px; width: 100%; min-height: 28px; padding: 4px 8px; border-radius: 6px; background: none; color: var(--nn-txt); text-align: left; font-size: 13px; cursor: pointer; }
+.nn-f svg { flex: none; color: var(--nn-cor); }
+.nn-f .grow { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nn-f em { font-style: normal; font-size: 12px; color: var(--nn-sub); font-variant-numeric: tabular-nums; }
+.nn-f:hover { background: var(--nn-hov); }
+.nn-f.on { background: color-mix(in srgb, var(--nn-txt) 13%, transparent); }
+.nn-f.solta { background: var(--nn-sel); }
+#nn-ren { flex: 1; min-width: 0; width: 100%; min-height: 0; padding: 1px 5px !important; border: 0; border-radius: 4px; background: var(--nn-papel); color: var(--nn-txt); font-size: 13px; outline: none; box-shadow: 0 0 0 2px var(--nn-cor) !important; }
+.nn-uma #nn-ren { font-size: 16px; padding: 4px 8px !important; }
+.nn-novap { flex: none; display: flex; align-items: center; gap: 6px; padding: 9px 16px 11px; background: none; color: var(--nn-sub); font-size: 12.5px; text-align: left; cursor: pointer; }
+.nn-novap:hover { color: var(--nn-txt); }
+.nn-mac .nn-tags { padding: 0 6px; gap: 5px; }
+.nn-mac .nn-tag { font-size: 12px; padding: 2px 8px; background: var(--nn-hov); }
+.nn-mac .nn-tag.on { background: var(--nn-sel); color: var(--nn-txt); }
+/* lista */
+#main > .nn-mac .nn-lista .nn-itens { flex: 1; min-height: 0; overflow-y: auto; padding: 0 10px 14px; }
+.nn-mac .nn-sub { position: sticky; top: 0; z-index: 2; margin: 0 -10px; padding: 11px 20px 5px; background: var(--nn-bg); font-size: 12px; font-weight: 700; color: var(--nn-sub); }
+.nn-mac .nn-grupo { background: none; border-radius: 0; overflow: visible; }
+.nn-mac .nn-it { padding: 8px 12px 9px 20px; border-radius: 8px; cursor: pointer; }
+.nn-mac .nn-it b { font-size: 13px; font-weight: 700; }
+.nn-mac .nn-it span { font-size: 12px; margin-top: 2px; }
+.nn-mac .nn-it span em { opacity: 1; margin-right: 5px; }
+.nn-mac .nn-it small { font-size: 11.5px; margin-top: 3px; }
+.nn-mac .nn-it + .nn-it::before { left: 20px; right: 12px; }
+.nn-mac .nn-it:hover { background: var(--nn-hov); }
+.nn-mac .nn-it.on { background: var(--nn-sel); }
+.nn-mac .nn-it.on span, .nn-mac .nn-it.on small { color: color-mix(in srgb, var(--nn-txt) 78%, transparent); }
+.nn-mac .nn-it.on::before, .nn-mac .nn-it.on + .nn-it::before { opacity: 0; }
+.nn-mac .nn-it:focus-visible, .nn-mac .nn-card:focus-visible { outline: 2px solid var(--nn-cor); outline-offset: -2px; }
+.nn-mac .nn-aviso { margin: 0; padding: 9px 20px; font-size: 12px; border-bottom: 1px solid var(--nn-lin); }
+.nn-mac .nn-aviso .lnk { color: var(--nn-cor); font-size: 12px; }
+/* galeria */
+.nn-mac .nn-gal { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 20px 18px; padding: 6px 10px 12px; }
+.nn-mac .nn-card { background: none; cursor: pointer; }
+.nn-mac .nn-card-p { height: 170px; background: color-mix(in srgb, var(--nn-txt) 3%, var(--nn-papel)); }
+.nn-mac .nn-card:hover .nn-card-p { border-color: var(--nn-cor); }
+.nn-mac .nn-card.on .nn-card-p { border-color: var(--nn-cor); box-shadow: 0 0 0 2px var(--nn-cor); }
+.nn-mac .nn-card b { font-size: 12.5px; font-weight: 600; }
+.nn-mac .nn-card em { font-size: 11.5px; }
+/* nota */
+.nn-rola { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; }
+.nn-mac .nn-data { flex: none; font-size: 11.5px; margin: 10px 0 8px; }
+.nn-mac .nn-vazio { flex: 1; display: grid; place-items: center; font-size: 15px; }
+.nn-mac .nn-rec { text-align: center; }
+.nn-mac .nn-ed { flex: 1 0 auto; font-size: 14px; line-height: 1.5; padding: 0 36px 60px; min-height: 0; }
+.nn-mac .nn-ed > :first-child:not(ul, ol, table, pre, blockquote), .nn-mac .nn-ed h1 { font-size: 24px; font-weight: 700; line-height: 1.25; letter-spacing: -.01em; }
+.nn-mac .nn-ed h2 { font-size: 18px; } .nn-mac .nn-ed h3 { font-size: 14.5px; }
+.nn-mac .nn-ed pre { font-size: 12.5px; }
+.nn-mac .nn-ed ul.ck { padding-left: 27px; }
+.nn-mac .nn-ed ul.ck > li { margin: 4px 0; }
+.nn-mac .nn-ed ul.ck > li::before { left: -26px; top: .12em; width: 17px; height: 17px; background-size: 12px; }
+.nn-mac .nn-ed table { width: auto; min-width: 50%; }
+/* painel Aa */
+.nn-aa-c { position: relative; }
+.nn-pop { position: absolute; z-index: 20; top: calc(100% + 6px); left: 50%; transform: translateX(-50%); width: 226px; max-height: calc(100dvh - 130px); overflow-y: auto; padding: 7px; border-radius: 11px; background: var(--nn-pop); border: 1px solid var(--nn-lin); box-shadow: 0 10px 34px rgba(0,0,0,.28); }
+.nn-pop[hidden], .nn-aa[hidden] { display: none; }
+.nn-pop hr { border: 0; border-top: 1px solid var(--nn-lin); margin: 5px 8px; }
+.nn-bius { display: flex; gap: 4px; padding: 2px 2px 6px; }
+.nn-bius button { flex: 1; display: grid; place-items: center; height: 28px; border-radius: 6px; background: var(--nn-hov); color: var(--nn-txt); font-size: 14px; cursor: pointer; }
+.nn-bius button.on { background: var(--nn-sel); }
+.nn-op { display: flex; align-items: center; width: 100%; padding: 4px 8px 4px 4px; border-radius: 6px; background: none; color: var(--nn-txt); text-align: left; font-size: 13px; cursor: pointer; }
+.nn-op i { width: 20px; flex: none; text-align: center; font: 600 12px/1 sans-serif; visibility: hidden; }
+.nn-op.on i { visibility: visible; }
+.nn-op:hover { background: var(--nn-sel); }
+.nn-op.nn-st-h1 { font-size: 19px; font-weight: 700; } .nn-op.nn-st-h2 { font-size: 15.5px; font-weight: 700; } .nn-op.nn-st-h3 { font-size: 13.5px; font-weight: 700; } .nn-op.nn-st-pre { font-size: 12.5px; }
+.nn-uma .nn-aa button.on { background: var(--nn-sel); }
+.nn .nn-card .nn-card-p b { display: inline; margin: 0; font-size: inherit; font-weight: 700; white-space: normal; }
+.nn-card-p ul.ck { list-style: circle; }
+/* janela menor: colunas mais estreitas para a barra da nota caber inteira */
+@media (max-width: 1179px) {
+  .nn-mac { grid-template-columns: 250px minmax(0, 1fr); }
+  .nn-mac.com-lado { grid-template-columns: 160px 235px minmax(0, 1fr); }
+  .nn-mac.com-lado.so-gal { grid-template-columns: 160px minmax(0, 1fr); }
+  .nn-mac .nn-nota .nn-busca { min-width: 60px; margin-left: 4px; }
+  .nn-mac .nn-ed { padding-left: 22px; padding-right: 22px; }
+  .nn-pop { left: 0; transform: none; }
+}
